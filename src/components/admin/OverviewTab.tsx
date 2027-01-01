@@ -128,29 +128,29 @@ export function OverviewTab({
       {/* Active Incidents & Maintenance */}
       <section>
         <div className="flex items-center justify-between mb-3">
-          <h2 className="text-sm font-semibold text-zinc-900">
+          <h2 className="text-sm font-semibold text-white">
             Active Incidents & Scheduled Maintenance ({activeIncidents.length})
           </h2>
           <div className="flex items-center gap-2">
             <button
               onClick={() => onOpenCreate("maintenance")}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#1f1f1f] bg-[#0a0a0a] px-3 py-1.5 text-xs font-medium text-zinc-300 hover:bg-[#121212] cursor-pointer"
             >
               <Wrench className="h-3.5 w-3.5 text-blue-600" />
               Schedule maintenance
             </button>
             <button
               onClick={() => onOpenCreate("notice")}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#1f1f1f] bg-[#0a0a0a] px-3 py-1.5 text-xs font-medium text-zinc-300 hover:bg-[#121212] cursor-pointer"
             >
-              <Megaphone className="h-3.5 w-3.5 text-zinc-600" />
+              <Megaphone className="h-3.5 w-3.5 text-zinc-400" />
               Post notice
             </button>
           </div>
         </div>
 
         {activeIncidents.length === 0 ? (
-          <div className="rounded-xl border border-zinc-200 bg-white p-6 flex items-center gap-3 text-sm text-zinc-600">
+          <div className="rounded-xl border border-[#1f1f1f] bg-[#0a0a0a] p-6 flex items-center gap-3 text-sm text-zinc-400">
             <CheckCircle2 className="h-5 w-5 text-emerald-500 shrink-0" />
             <span>No active incidents or scheduled maintenances right now.</span>
           </div>
@@ -159,7 +159,7 @@ export function OverviewTab({
             {activeIncidents.map((inc) => (
               <div
                 key={inc.id}
-                className="rounded-xl border border-zinc-200 bg-white p-5 shadow-xs"
+                className="rounded-xl border border-[#1f1f1f] bg-[#0a0a0a] p-5 shadow-xs"
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
@@ -171,10 +171,10 @@ export function OverviewTab({
                       ) : (
                         <AlertTriangle className="h-4 w-4 text-amber-500" />
                       )}
-                      <h3 className="text-sm font-semibold text-zinc-900">
+                      <h3 className="text-sm font-semibold text-white">
                         {inc.title}
                       </h3>
-                      <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-[11px] font-medium capitalize text-zinc-700">
+                      <span className="rounded-full bg-[#141414] px-2.5 py-0.5 text-[11px] font-medium capitalize text-zinc-300">
                         {inc.status.replace(/_/g, " ")}
                       </span>
                     </div>
@@ -188,14 +188,14 @@ export function OverviewTab({
                   <div className="flex items-center gap-2">
                     <button
                       onClick={() => startUpdate(inc)}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#1CD86A] text-black hover:bg-[#19c460] px-3 py-1.5 text-xs font-medium text-black hover:bg-[#19c460] cursor-pointer"
                     >
                       <MessageSquarePlus className="h-3.5 w-3.5" />
                       Post update
                     </button>
                     <button
                       onClick={() => deleteIncident(inc.id)}
-                      className="rounded-lg border border-zinc-200 p-1.5 text-zinc-400 hover:text-red-600 cursor-pointer"
+                      className="rounded-lg border border-[#1f1f1f] p-1.5 text-zinc-400 hover:text-red-600 cursor-pointer"
                       title="Delete incident"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -204,17 +204,17 @@ export function OverviewTab({
                 </div>
 
                 {inc.updates.length > 0 && (
-                  <div className="mt-4 space-y-2 border-t border-zinc-100 pt-3">
+                  <div className="mt-4 space-y-2 border-t border-[#1a1a1a] pt-3">
                     {inc.updates.slice(0, 3).map((u) => (
-                      <div key={u.id} className="text-xs text-zinc-700">
-                        <span className="font-semibold capitalize text-zinc-900">
+                      <div key={u.id} className="text-xs text-zinc-300">
+                        <span className="font-semibold capitalize text-white">
                           {u.status.replace(/_/g, " ")}
                         </span>
                         <span className="text-zinc-400">
                           {" "}
                           · {formatDateTime(u.createdAt)}
                         </span>
-                        <p className="mt-0.5 text-zinc-600 whitespace-pre-wrap">
+                        <p className="mt-0.5 text-zinc-400 whitespace-pre-wrap">
                           {u.message}
                         </p>
                       </div>
@@ -223,15 +223,15 @@ export function OverviewTab({
                 )}
 
                 {updatingIncidentId === inc.id && (
-                  <div className="mt-4 rounded-xl border border-zinc-200 bg-zinc-50 p-4 space-y-3">
+                  <div className="mt-4 rounded-xl border border-[#1f1f1f] bg-[#121212] p-4 space-y-3">
                     <div className="flex items-center gap-3">
-                      <label className="text-xs font-medium text-zinc-700">
+                      <label className="text-xs font-medium text-zinc-300">
                         New status:
                       </label>
                       <select
                         value={updateStatus}
                         onChange={(e) => setUpdateStatus(e.target.value)}
-                        className="rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs"
+                        className="rounded-lg border border-[#262626] bg-[#0a0a0a] px-2.5 py-1.5 text-xs"
                       >
                         {(
                           INCIDENT_STATUS_OPTIONS[inc.type as IncidentType] || []
@@ -247,11 +247,11 @@ export function OverviewTab({
                       value={updateMessage}
                       onChange={(e) => setUpdateMessage(e.target.value)}
                       placeholder="Write a clear update for your users..."
-                      className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs focus:border-zinc-900 focus:outline-none"
+                      className="w-full rounded-lg border border-[#262626] bg-[#0a0a0a] px-3 py-2 text-xs focus:border-[#1CD86A] focus:outline-none"
                     />
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div className="flex items-center gap-4">
-                        <label className="flex items-center gap-1.5 text-xs text-zinc-700">
+                        <label className="flex items-center gap-1.5 text-xs text-zinc-300">
                           <input
                             type="checkbox"
                             checked={notifySubs}
@@ -261,7 +261,7 @@ export function OverviewTab({
                         </label>
                         {(updateStatus === "resolved" ||
                           updateStatus === "completed") && (
-                          <label className="flex items-center gap-1.5 text-xs text-zinc-700">
+                          <label className="flex items-center gap-1.5 text-xs text-zinc-300">
                             <input
                               type="checkbox"
                               checked={restoreComps}
@@ -277,7 +277,7 @@ export function OverviewTab({
                         <button
                           type="button"
                           onClick={() => setUpdatingIncidentId(null)}
-                          className="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 cursor-pointer"
+                          className="rounded-lg border border-[#1f1f1f] bg-[#0a0a0a] px-3 py-1.5 text-xs font-medium text-zinc-300 cursor-pointer"
                         >
                           Cancel
                         </button>
@@ -285,7 +285,7 @@ export function OverviewTab({
                           type="button"
                           disabled={busyId === inc.id || !updateMessage.trim()}
                           onClick={() => submitUpdate(inc.id)}
-                          className="rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-50 cursor-pointer"
+                          className="rounded-lg bg-[#1CD86A] text-black hover:bg-[#19c460] px-3 py-1.5 text-xs font-medium text-black hover:bg-[#19c460] disabled:opacity-50 cursor-pointer"
                         >
                           Publish update
                         </button>
@@ -301,10 +301,10 @@ export function OverviewTab({
 
       {/* Quick Component Status Controls */}
       <section>
-        <h2 className="text-sm font-semibold text-zinc-900 mb-3">
+        <h2 className="text-sm font-semibold text-white mb-3">
           Live Component Status ({data.components.length})
         </h2>
-        <div className="divide-y divide-zinc-100 rounded-xl border border-zinc-200 bg-white">
+        <div className="divide-y divide-[#1a1a1a] rounded-xl border border-[#1f1f1f] bg-[#0a0a0a]">
           {data.components.length === 0 ? (
             <div className="p-5 text-xs text-zinc-500">
               No components configured yet. Go to Settings &rarr; Components to add
@@ -324,11 +324,11 @@ export function OverviewTab({
                     <span
                       className={`h-2.5 w-2.5 rounded-full shrink-0 ${meta.barClass}`}
                     />
-                    <span className="truncate text-sm font-medium text-zinc-800">
+                    <span className="truncate text-sm font-medium text-zinc-200">
                       {comp.name}
                     </span>
                     {!comp.isVisible && (
-                      <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] text-zinc-500">
+                      <span className="rounded bg-[#141414] px-1.5 py-0.5 text-[10px] text-zinc-500">
                         Hidden
                       </span>
                     )}
@@ -343,7 +343,7 @@ export function OverviewTab({
                         e.target.value as ComponentStatus
                       )
                     }
-                    className="rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-xs font-medium text-zinc-800 focus:border-zinc-900 focus:outline-none"
+                    className="rounded-lg border border-[#1f1f1f] bg-[#121212] px-2.5 py-1.5 text-xs font-medium text-zinc-200 focus:border-[#1CD86A] focus:outline-none"
                   >
                     {(
                       Object.keys(COMPONENT_STATUS_META) as ComponentStatus[]
@@ -363,7 +363,7 @@ export function OverviewTab({
       {/* Visitor Problem Reports */}
       {openReports.length > 0 && (
         <section>
-          <h2 className="text-sm font-semibold text-zinc-900 mb-3 flex items-center gap-1.5">
+          <h2 className="text-sm font-semibold text-white mb-3 flex items-center gap-1.5">
             <Flag className="h-4 w-4 text-amber-500" />
             Visitor Problem Reports ({openReports.length})
           </h2>
@@ -371,14 +371,14 @@ export function OverviewTab({
             {openReports.map((rep) => (
               <div
                 key={rep.id}
-                className="rounded-xl border border-amber-200 bg-amber-50/40 p-4 flex items-start justify-between gap-4"
+                className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 flex items-start justify-between gap-4"
               >
                 <div>
-                  <p className="text-sm font-medium text-zinc-900">
+                  <p className="text-sm font-medium text-white">
                     {rep.summary}
                   </p>
                   {rep.details && (
-                    <p className="mt-1 text-xs text-zinc-600 whitespace-pre-wrap">
+                    <p className="mt-1 text-xs text-zinc-400 whitespace-pre-wrap">
                       {rep.details}
                     </p>
                   )}
@@ -391,14 +391,14 @@ export function OverviewTab({
                   {rep.status === "open" && (
                     <button
                       onClick={() => updateReportStatus(rep.id, "acknowledged")}
-                      className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-50 cursor-pointer"
+                      className="rounded-lg border border-[#1f1f1f] bg-[#0a0a0a] px-2.5 py-1 text-xs font-medium text-zinc-300 hover:bg-[#121212] cursor-pointer"
                     >
                       Acknowledge
                     </button>
                   )}
                   <button
                     onClick={() => updateReportStatus(rep.id, "resolved")}
-                    className="rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-emerald-500 cursor-pointer"
+                    className="rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-[#1CD86A]/100 cursor-pointer"
                   >
                     Resolve
                   </button>
@@ -412,10 +412,10 @@ export function OverviewTab({
       {/* Past Incidents */}
       {pastIncidents.length > 0 && (
         <section>
-          <h2 className="text-sm font-semibold text-zinc-900 mb-3">
+          <h2 className="text-sm font-semibold text-white mb-3">
             Recent Resolved History
           </h2>
-          <div className="divide-y divide-zinc-100 rounded-xl border border-zinc-200 bg-white">
+          <div className="divide-y divide-[#1a1a1a] rounded-xl border border-[#1f1f1f] bg-[#0a0a0a]">
             {pastIncidents.slice(0, 10).map((inc) => (
               <div
                 key={inc.id}
@@ -423,10 +423,10 @@ export function OverviewTab({
               >
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-medium text-zinc-800">
+                    <span className="text-sm font-medium text-zinc-200">
                       {inc.title}
                     </span>
-                    <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium capitalize text-emerald-700">
+                    <span className="rounded-full bg-[#1CD86A]/10 px-2 py-0.5 text-[11px] font-medium capitalize text-[#1CD86A]">
                       {inc.status}
                     </span>
                   </div>

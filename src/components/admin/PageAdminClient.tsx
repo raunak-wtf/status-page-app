@@ -44,26 +44,26 @@ export function PageAdminClient({
   const publicUrl = `${appUrl}/s/${data.page.slug}`;
 
   return (
-    <div className="min-h-screen bg-zinc-50 text-zinc-900">
-      {/* Top Bar matching incident.io screenshot */}
-      <header className="sticky top-0 z-20 border-b border-zinc-200 bg-white">
+    <div className="min-h-screen bg-black text-white">
+      {/* Top Bar — Vercel Pure Dark + Cognix Green CTA */}
+      <header className="sticky top-0 z-20 border-b border-[#1f1f1f] bg-black/85 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-3.5">
           <div className="flex items-center gap-3 min-w-0">
             <Link
               href="/admin"
-              className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
+              className="rounded-lg border border-transparent p-1.5 text-zinc-400 hover:border-[#262626] hover:bg-[#121212] hover:text-white transition"
               title="All status pages"
             >
               <ChevronLeft className="h-4 w-4" />
             </Link>
             <div className="flex flex-wrap items-baseline gap-2.5 min-w-0">
-              <h1 className="truncate text-base font-semibold text-zinc-900">
+              <h1 className="truncate text-base font-medium tracking-[-0.02em] text-white">
                 {data.page.name}
               </h1>
               <Link
                 href={`/s/${data.page.slug}`}
                 target="_blank"
-                className="truncate text-xs text-zinc-500 hover:text-zinc-800 hover:underline"
+                className="truncate text-xs font-mono text-zinc-500 hover:text-[#1CD86A] transition"
               >
                 {publicUrl}
               </Link>
@@ -74,7 +74,7 @@ export function PageAdminClient({
             <Link
               href={`/s/${data.page.slug}`}
               target="_blank"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-800 hover:bg-zinc-50 transition"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#262626] bg-[#0a0a0a] px-3 py-1.5 text-xs font-medium text-zinc-200 hover:border-[#3c3c3c] hover:text-white transition"
             >
               <ExternalLink className="h-3.5 w-3.5" />
               Open page
@@ -90,7 +90,7 @@ export function PageAdminClient({
                     template: null,
                   })
                 }
-                className="inline-flex items-center gap-1.5 rounded-l-lg bg-zinc-900 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-l-lg bg-[#1CD86A] px-3.5 py-1.5 text-xs font-semibold text-black hover:bg-[#19c460] transition cursor-pointer"
               >
                 <PenLine className="h-3.5 w-3.5" />
                 Create status page incident
@@ -98,21 +98,21 @@ export function PageAdminClient({
               <button
                 type="button"
                 onClick={() => setShowCreateMenu((v) => !v)}
-                className="rounded-r-lg border-l border-zinc-700 bg-zinc-900 px-2 py-1.5 text-white hover:bg-zinc-800 transition cursor-pointer"
+                className="rounded-r-lg border-l border-black/20 bg-[#1CD86A] px-2 py-1.5 text-black hover:bg-[#19c460] transition cursor-pointer"
                 aria-label="More create options"
               >
                 <ChevronDown className="h-4 w-4" />
               </button>
 
               {showCreateMenu && (
-                <div className="absolute right-0 top-full mt-1.5 w-52 rounded-xl border border-zinc-200 bg-white py-1 shadow-lg z-30">
+                <div className="absolute right-0 top-full mt-1.5 w-52 rounded-xl border border-[#262626] bg-[#0a0a0a] py-1 shadow-2xl z-30">
                   <button
                     type="button"
                     onClick={() => {
                       setShowCreateMenu(false);
                       setComposerState({ open: true, type: "incident" });
                     }}
-                    className="w-full px-3.5 py-2 text-left text-xs text-zinc-800 hover:bg-zinc-50 cursor-pointer"
+                    className="w-full px-3.5 py-2 text-left text-xs text-zinc-200 hover:bg-[#141414] hover:text-white cursor-pointer"
                   >
                     Create incident
                   </button>
@@ -122,7 +122,7 @@ export function PageAdminClient({
                       setShowCreateMenu(false);
                       setComposerState({ open: true, type: "maintenance" });
                     }}
-                    className="w-full px-3.5 py-2 text-left text-xs text-zinc-800 hover:bg-zinc-50 cursor-pointer"
+                    className="w-full px-3.5 py-2 text-left text-xs text-zinc-200 hover:bg-[#141414] hover:text-white cursor-pointer"
                   >
                     Schedule maintenance
                   </button>
@@ -132,7 +132,7 @@ export function PageAdminClient({
                       setShowCreateMenu(false);
                       setComposerState({ open: true, type: "notice" });
                     }}
-                    className="w-full px-3.5 py-2 text-left text-xs text-zinc-800 hover:bg-zinc-50 cursor-pointer"
+                    className="w-full px-3.5 py-2 text-left text-xs text-zinc-200 hover:bg-[#141414] hover:text-white cursor-pointer"
                   >
                     Post notice
                   </button>
@@ -149,8 +149,8 @@ export function PageAdminClient({
             onClick={() => setTab("overview")}
             className={`border-b-2 pb-2.5 text-sm font-medium transition cursor-pointer ${
               tab === "overview"
-                ? "border-zinc-900 text-zinc-900"
-                : "border-transparent text-zinc-500 hover:text-zinc-800"
+                ? "border-white text-white"
+                : "border-transparent text-zinc-500 hover:text-zinc-200"
             }`}
           >
             Overview
@@ -160,8 +160,8 @@ export function PageAdminClient({
             onClick={() => setTab("settings")}
             className={`border-b-2 pb-2.5 text-sm font-medium transition cursor-pointer ${
               tab === "settings"
-                ? "border-zinc-900 text-zinc-900"
-                : "border-transparent text-zinc-500 hover:text-zinc-800"
+                ? "border-white text-white"
+                : "border-transparent text-zinc-500 hover:text-zinc-200"
             }`}
           >
             Settings

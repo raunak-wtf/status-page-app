@@ -138,7 +138,7 @@ export function ComponentsSettingsSection({
   return (
     <div className="space-y-8">
       <div>
-        <h2 className="text-lg font-semibold text-zinc-900">Components</h2>
+        <h2 className="text-lg font-semibold text-white">Components</h2>
         <p className="mt-1 text-sm text-zinc-500">
           Components help your customers understand what parts of your system are
           impacted. You can group components of similar types together.
@@ -155,7 +155,7 @@ export function ComponentsSettingsSection({
             {data.groups.map((grp) => (
               <div
                 key={grp.id}
-                className="inline-flex items-center gap-2 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs font-medium text-zinc-800"
+                className="inline-flex items-center gap-2 rounded-lg border border-[#1f1f1f] bg-[#121212] px-3 py-1.5 text-xs font-medium text-zinc-200"
               >
                 <span>{grp.name}</span>
                 <button
@@ -172,8 +172,8 @@ export function ComponentsSettingsSection({
       )}
 
       {/* Components List Card (matches incident.io screenshot) */}
-      <div className="rounded-xl border border-zinc-200 bg-white p-4">
-        <div className="divide-y divide-zinc-100 rounded-xl border border-zinc-200">
+      <div className="rounded-xl border border-[#1f1f1f] bg-[#0a0a0a] p-4">
+        <div className="divide-y divide-[#1a1a1a] rounded-xl border border-[#1f1f1f]">
           {data.components.length === 0 ? (
             <div className="p-6 text-center text-xs text-zinc-500">
               No components yet. Click &ldquo;Add component&rdquo; below to get started.
@@ -182,17 +182,17 @@ export function ComponentsSettingsSection({
             data.components.map((comp, idx) => (
               <div
                 key={comp.id}
-                className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-3 hover:bg-zinc-50/70 transition"
+                className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-3 hover:bg-[#121212] transition"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <GripVertical className="h-4 w-4 text-zinc-300 shrink-0" />
-                  <span className="text-sm font-medium text-zinc-900 truncate">
+                  <span className="text-sm font-medium text-white truncate">
                     {comp.name}
                   </span>
                   {comp.description && (
                     <span
                       title={comp.description}
-                      className="text-zinc-400 hover:text-zinc-600"
+                      className="text-zinc-400 hover:text-zinc-400"
                     >
                       <Info className="h-3.5 w-3.5" />
                     </span>
@@ -206,7 +206,7 @@ export function ComponentsSettingsSection({
                       onChange={(e) =>
                         assignComponentGroup(comp.id, e.target.value)
                       }
-                      className="mr-1 rounded-md border border-zinc-200 bg-white px-2 py-1 text-xs text-zinc-600"
+                      className="mr-1 rounded-md border border-[#1f1f1f] bg-[#0a0a0a] px-2 py-1 text-xs text-zinc-400"
                     >
                       <option value="">No group</option>
                       {data.groups.map((g) => (
@@ -220,7 +220,7 @@ export function ComponentsSettingsSection({
                     type="button"
                     disabled={idx === 0}
                     onClick={() => moveComponent(idx, -1)}
-                    className="rounded p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 disabled:opacity-30 cursor-pointer"
+                    className="rounded p-1 text-zinc-400 hover:bg-[#141414] hover:text-zinc-300 disabled:opacity-30 cursor-pointer"
                     title="Move up"
                   >
                     <ArrowUp className="h-3.5 w-3.5" />
@@ -229,7 +229,7 @@ export function ComponentsSettingsSection({
                     type="button"
                     disabled={idx === data.components.length - 1}
                     onClick={() => moveComponent(idx, 1)}
-                    className="rounded p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 disabled:opacity-30 cursor-pointer"
+                    className="rounded p-1 text-zinc-400 hover:bg-[#141414] hover:text-zinc-300 disabled:opacity-30 cursor-pointer"
                     title="Move down"
                   >
                     <ArrowDown className="h-3.5 w-3.5" />
@@ -241,8 +241,8 @@ export function ComponentsSettingsSection({
                     }
                     className={`rounded p-1.5 transition cursor-pointer ${
                       comp.showUptime
-                        ? "text-zinc-700 hover:bg-zinc-100"
-                        : "text-zinc-300 hover:bg-zinc-100"
+                        ? "text-zinc-300 hover:bg-[#141414]"
+                        : "text-zinc-300 hover:bg-[#141414]"
                     }`}
                     title={
                       comp.showUptime
@@ -259,8 +259,8 @@ export function ComponentsSettingsSection({
                     }
                     className={`rounded p-1.5 transition cursor-pointer ${
                       comp.isVisible
-                        ? "text-zinc-700 hover:bg-zinc-100"
-                        : "text-zinc-300 hover:bg-zinc-100"
+                        ? "text-zinc-300 hover:bg-[#141414]"
+                        : "text-zinc-300 hover:bg-[#141414]"
                     }`}
                     title={
                       comp.isVisible
@@ -277,7 +277,7 @@ export function ComponentsSettingsSection({
                   <button
                     type="button"
                     onClick={() => deleteComponent(comp.id)}
-                    className="rounded p-1.5 text-zinc-500 hover:bg-red-50 hover:text-red-600 cursor-pointer"
+                    className="rounded p-1.5 text-zinc-500 hover:bg-red-500/10 hover:text-red-600 cursor-pointer"
                     title="Delete component"
                   >
                     <Trash2 className="h-4 w-4" />
@@ -296,7 +296,7 @@ export function ComponentsSettingsSection({
               setShowAddComp((v) => !v);
               setShowAddGroup(false);
             }}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-700 hover:text-zinc-900 cursor-pointer"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-300 hover:text-white cursor-pointer"
           >
             <Plus className="h-4 w-4" />
             Add component
@@ -307,7 +307,7 @@ export function ComponentsSettingsSection({
               setShowAddGroup((v) => !v);
               setShowAddComp(false);
             }}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-700 hover:text-zinc-900 cursor-pointer"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-300 hover:text-white cursor-pointer"
           >
             <FolderPlus className="h-4 w-4" />
             Add group
@@ -317,7 +317,7 @@ export function ComponentsSettingsSection({
         {showAddComp && (
           <form
             onSubmit={addComponent}
-            className="mt-4 rounded-xl border border-zinc-200 bg-zinc-50 p-4 space-y-3"
+            className="mt-4 rounded-xl border border-[#1f1f1f] bg-[#121212] p-4 space-y-3"
           >
             <div className="grid gap-3 sm:grid-cols-2">
               <input
@@ -326,21 +326,21 @@ export function ComponentsSettingsSection({
                 value={compName}
                 onChange={(e) => setCompName(e.target.value)}
                 placeholder="Component name (e.g. Text Models)"
-                className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs focus:border-zinc-900 focus:outline-none"
+                className="rounded-lg border border-[#262626] bg-[#0a0a0a] px-3 py-2 text-xs focus:border-[#1CD86A] focus:outline-none"
               />
               <input
                 type="text"
                 value={compDesc}
                 onChange={(e) => setCompDesc(e.target.value)}
                 placeholder="Optional description"
-                className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs focus:border-zinc-900 focus:outline-none"
+                className="rounded-lg border border-[#262626] bg-[#0a0a0a] px-3 py-2 text-xs focus:border-[#1CD86A] focus:outline-none"
               />
             </div>
             {data.groups.length > 0 && (
               <select
                 value={compGroupId}
                 onChange={(e) => setCompGroupId(e.target.value)}
-                className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs"
+                className="rounded-lg border border-[#262626] bg-[#0a0a0a] px-3 py-2 text-xs"
               >
                 <option value="">No group (top level)</option>
                 {data.groups.map((g) => (
@@ -354,14 +354,14 @@ export function ComponentsSettingsSection({
               <button
                 type="button"
                 onClick={() => setShowAddComp(false)}
-                className="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 cursor-pointer"
+                className="rounded-lg border border-[#1f1f1f] bg-[#0a0a0a] px-3 py-1.5 text-xs font-medium text-zinc-300 cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={busy}
-                className="rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 cursor-pointer"
+                className="rounded-lg bg-[#1CD86A] text-black hover:bg-[#19c460] px-3 py-1.5 text-xs font-medium text-black hover:bg-[#19c460] cursor-pointer"
               >
                 Add component
               </button>
@@ -372,7 +372,7 @@ export function ComponentsSettingsSection({
         {showAddGroup && (
           <form
             onSubmit={addGroup}
-            className="mt-4 flex items-center gap-2 rounded-xl border border-zinc-200 bg-zinc-50 p-3"
+            className="mt-4 flex items-center gap-2 rounded-xl border border-[#1f1f1f] bg-[#121212] p-3"
           >
             <input
               type="text"
@@ -380,12 +380,12 @@ export function ComponentsSettingsSection({
               value={groupName}
               onChange={(e) => setGroupName(e.target.value)}
               placeholder="Group name (e.g. Core Infrastructure)"
-              className="flex-1 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs focus:border-zinc-900 focus:outline-none"
+              className="flex-1 rounded-lg border border-[#262626] bg-[#0a0a0a] px-3 py-1.5 text-xs focus:border-[#1CD86A] focus:outline-none"
             />
             <button
               type="submit"
               disabled={busy}
-              className="rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white cursor-pointer"
+              className="rounded-lg bg-[#1CD86A] text-black hover:bg-[#19c460] px-3 py-1.5 text-xs font-medium text-white cursor-pointer"
             >
               Add group
             </button>
@@ -393,9 +393,9 @@ export function ComponentsSettingsSection({
         )}
 
         {/* Historical Data Controls */}
-        <div className="mt-8 space-y-6 border-t border-zinc-100 pt-6">
+        <div className="mt-8 space-y-6 border-t border-[#1a1a1a] pt-6">
           <div>
-            <h3 className="text-sm font-semibold text-zinc-900">
+            <h3 className="text-sm font-semibold text-white">
               Historical Data
             </h3>
             <p className="mt-0.5 text-xs text-zinc-500">
@@ -420,22 +420,22 @@ export function ComponentsSettingsSection({
                     }
                     className={`flex items-start gap-2.5 rounded-xl border p-3.5 text-left text-xs font-medium transition cursor-pointer ${
                       selected
-                        ? "border-zinc-900 bg-white ring-1 ring-zinc-900"
-                        : "border-zinc-200 bg-white hover:border-zinc-300"
+                        ? "border-[#1CD86A] bg-[#0a0a0a] ring-1 ring-[#1CD86A]"
+                        : "border-[#1f1f1f] bg-[#0a0a0a] hover:border-[#262626]"
                     }`}
                   >
                     <span
                       className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
                         selected
                           ? "border-blue-600 bg-blue-600"
-                          : "border-zinc-300"
+                          : "border-[#262626]"
                       }`}
                     >
                       {selected && (
-                        <span className="h-1.5 w-1.5 rounded-full bg-white" />
+                        <span className="h-1.5 w-1.5 rounded-full bg-[#0a0a0a]" />
                       )}
                     </span>
-                    <span className="text-zinc-800">{opt.label}</span>
+                    <span className="text-zinc-200">{opt.label}</span>
                   </button>
                 );
               })}
@@ -445,13 +445,13 @@ export function ComponentsSettingsSection({
           {/* Uptime decimal places stepper */}
           {data.page.historyDisplayMode === "bars_and_percentage" && (
             <div>
-              <h3 className="text-sm font-semibold text-zinc-900">
+              <h3 className="text-sm font-semibold text-white">
                 Uptime decimal places
               </h3>
               <p className="mt-0.5 text-xs text-zinc-500">
                 How many decimal places should we show for uptime?
               </p>
-              <div className="mt-2.5 inline-flex items-center rounded-lg border border-zinc-200 bg-white">
+              <div className="mt-2.5 inline-flex items-center rounded-lg border border-[#1f1f1f] bg-[#0a0a0a]">
                 <button
                   type="button"
                   disabled={data.page.uptimeDecimalPlaces <= 0}
@@ -463,11 +463,11 @@ export function ComponentsSettingsSection({
                       ),
                     })
                   }
-                  className="px-3 py-2 text-zinc-600 hover:bg-zinc-50 disabled:opacity-30 cursor-pointer"
+                  className="px-3 py-2 text-zinc-400 hover:bg-[#121212] disabled:opacity-30 cursor-pointer"
                 >
                   <Minus className="h-3.5 w-3.5" />
                 </button>
-                <span className="w-10 text-center text-sm font-medium text-zinc-900">
+                <span className="w-10 text-center text-sm font-medium text-white">
                   {data.page.uptimeDecimalPlaces}
                 </span>
                 <button
@@ -481,7 +481,7 @@ export function ComponentsSettingsSection({
                       ),
                     })
                   }
-                  className="px-3 py-2 text-zinc-600 hover:bg-zinc-50 disabled:opacity-30 cursor-pointer"
+                  className="px-3 py-2 text-zinc-400 hover:bg-[#121212] disabled:opacity-30 cursor-pointer"
                 >
                   <Plus className="h-3.5 w-3.5" />
                 </button>
@@ -491,18 +491,18 @@ export function ComponentsSettingsSection({
 
           {/* Live Preview */}
           <div>
-            <h3 className="text-sm font-semibold text-zinc-900 mb-2.5">
+            <h3 className="text-sm font-semibold text-white mb-2.5">
               Preview
             </h3>
-            <div className="rounded-xl bg-zinc-100 p-5">
-              <div className="mx-auto max-w-xl divide-y divide-zinc-100 rounded-xl border border-zinc-200 bg-white shadow-xs">
+            <div className="rounded-xl bg-[#141414] p-5">
+              <div className="mx-auto max-w-xl divide-y divide-[#1a1a1a] rounded-xl border border-[#1f1f1f] bg-[#0a0a0a] shadow-xs">
                 {(data.components.length > 0
                   ? data.components.slice(0, 4)
                   : [{ id: "demo", name: "Website", showUptime: true }]
                 ).map((comp) => (
                   <div key={comp.id} className="p-4">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="flex items-center gap-2 font-medium text-zinc-900">
+                      <span className="flex items-center gap-2 font-medium text-white">
                         <CheckCircle2 className="h-4 w-4 text-emerald-600" />
                         {comp.name}
                       </span>
@@ -519,7 +519,7 @@ export function ComponentsSettingsSection({
                           {previewBars.map((_, i) => (
                             <span
                               key={i}
-                              className="h-4 flex-1 rounded-[2px] bg-emerald-500"
+                              className="h-4 flex-1 rounded-[2px] bg-[#1CD86A]/100"
                             />
                           ))}
                         </div>

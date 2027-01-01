@@ -24,10 +24,10 @@ export const COMPONENT_STATUS_META: Record<
   operational: {
     label: "Operational",
     shortLabel: "Operational",
-    color: "#10b981",
-    barClass: "bg-emerald-500",
-    textClass: "text-emerald-500",
-    bgClass: "bg-emerald-500/15",
+    color: "#1CD86A",
+    barClass: "bg-[#1CD86A]",
+    textClass: "text-[#1CD86A]",
+    bgClass: "bg-[#1CD86A]/15",
     severity: 0,
   },
   under_maintenance: {

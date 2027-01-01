@@ -334,8 +334,8 @@ fetch("${widgetEndpoint}")
                 onClick={() => setSection(item.id)}
                 className={`w-full rounded-lg px-3.5 py-2 text-left text-sm transition cursor-pointer ${
                   active
-                    ? "border border-zinc-900 bg-white font-medium text-zinc-900 shadow-2xs"
-                    : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"
+                    ? "border border-[#1CD86A] bg-[#0a0a0a] font-medium text-white shadow-2xs"
+                    : "text-zinc-400 hover:bg-[#141414] hover:text-white"
                 }`}
               >
                 {item.label}
@@ -345,7 +345,7 @@ fetch("${widgetEndpoint}")
         </nav>
 
         {toast && (
-          <div className="mt-4 flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700">
+          <div className="mt-4 flex items-center gap-1.5 rounded-lg border border-[#1CD86A]/30 bg-[#1CD86A]/10 px-3 py-2 text-xs font-medium text-[#1CD86A]">
             <Check className="h-3.5 w-3.5" />
             {toast}
           </div>
@@ -365,7 +365,7 @@ fetch("${widgetEndpoint}")
         {section === "custom_domain" && (
           <div className="space-y-6">
             <div>
-              <h2 className="text-lg font-semibold text-zinc-900">
+              <h2 className="text-lg font-semibold text-white">
                 Custom domain
               </h2>
               <p className="mt-1 text-sm text-zinc-500">
@@ -374,9 +374,9 @@ fetch("${widgetEndpoint}")
               </p>
             </div>
 
-            <div className="rounded-xl border border-zinc-200 bg-white p-6 space-y-4">
+            <div className="rounded-xl border border-[#1f1f1f] bg-[#0a0a0a] p-6 space-y-4">
               <div>
-                <label className="block text-xs font-medium text-zinc-700 mb-1">
+                <label className="block text-xs font-medium text-zinc-300 mb-1">
                   Hostname
                 </label>
                 <div className="flex items-center gap-2">
@@ -386,7 +386,7 @@ fetch("${widgetEndpoint}")
                     value={customDomain}
                     onChange={(e) => setCustomDomain(e.target.value)}
                     placeholder="status.yourdomain.com"
-                    className="flex-1 rounded-lg border border-zinc-300 px-3 py-2 text-sm"
+                    className="flex-1 rounded-lg border border-[#262626] px-3 py-2 text-sm"
                   />
                 </div>
                 <p className="mt-1.5 text-xs text-zinc-500">
@@ -402,7 +402,7 @@ fetch("${widgetEndpoint}")
                   onClick={() =>
                     savePagePatch({ customDomain: customDomain.trim() || null })
                   }
-                  className="rounded-lg bg-zinc-900 px-4 py-2 text-xs font-medium text-white hover:bg-zinc-800 cursor-pointer"
+                  className="rounded-lg bg-[#1CD86A] text-black hover:bg-[#19c460] px-4 py-2 text-xs font-medium text-black hover:bg-[#19c460] cursor-pointer"
                 >
                   Save custom domain
                 </button>
@@ -414,7 +414,7 @@ fetch("${widgetEndpoint}")
         {section === "monitors" && (
           <div className="space-y-6">
             <div>
-              <h2 className="text-lg font-semibold text-zinc-900">
+              <h2 className="text-lg font-semibold text-white">
                 Uptime monitors ({data.monitors.length})
               </h2>
               <p className="mt-1 text-sm text-zinc-500">
@@ -425,7 +425,7 @@ fetch("${widgetEndpoint}")
 
             <form
               onSubmit={createMonitor}
-              className="rounded-xl border border-zinc-200 bg-white p-5 space-y-3"
+              className="rounded-xl border border-[#1f1f1f] bg-[#0a0a0a] p-5 space-y-3"
             >
               <div className="grid gap-3 sm:grid-cols-2">
                 <input
@@ -434,7 +434,7 @@ fetch("${widgetEndpoint}")
                   value={monName}
                   onChange={(e) => setMonName(e.target.value)}
                   placeholder="Monitor name (e.g. Public API Health)"
-                  className="rounded-lg border border-zinc-300 px-3 py-2 text-xs"
+                  className="rounded-lg border border-[#262626] px-3 py-2 text-xs"
                 />
                 <input
                   type="url"
@@ -442,14 +442,14 @@ fetch("${widgetEndpoint}")
                   value={monUrl}
                   onChange={(e) => setMonUrl(e.target.value)}
                   placeholder="https://api.example.com/health"
-                  className="rounded-lg border border-zinc-300 px-3 py-2 text-xs"
+                  className="rounded-lg border border-[#262626] px-3 py-2 text-xs"
                 />
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <select
                   value={monCompId}
                   onChange={(e) => setMonCompId(e.target.value)}
-                  className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs"
+                  className="rounded-lg border border-[#262626] bg-[#0a0a0a] px-3 py-2 text-xs"
                 >
                   <option value="">Link to component (optional)</option>
                   {data.components.map((c) => (
@@ -465,11 +465,11 @@ fetch("${widgetEndpoint}")
                   value={monExpected}
                   onChange={(e) => setMonExpected(Number(e.target.value))}
                   placeholder="Expected HTTP status (200)"
-                  className="rounded-lg border border-zinc-300 px-3 py-2 text-xs"
+                  className="rounded-lg border border-[#262626] px-3 py-2 text-xs"
                 />
               </div>
               <div className="flex flex-wrap gap-5 pt-1">
-                <label className="flex items-center gap-2 text-xs text-zinc-700">
+                <label className="flex items-center gap-2 text-xs text-zinc-300">
                   <input
                     type="checkbox"
                     checked={monAutoComp}
@@ -477,7 +477,7 @@ fetch("${widgetEndpoint}")
                   />
                   Auto-update linked component status
                 </label>
-                <label className="flex items-center gap-2 text-xs text-zinc-700">
+                <label className="flex items-center gap-2 text-xs text-zinc-300">
                   <input
                     type="checkbox"
                     checked={monAutoInc}
@@ -490,7 +490,7 @@ fetch("${widgetEndpoint}")
                 <button
                   type="submit"
                   disabled={saving}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-3.5 py-2 text-xs font-medium text-white hover:bg-zinc-800 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#1CD86A] text-black hover:bg-[#19c460] px-3.5 py-2 text-xs font-medium text-black hover:bg-[#19c460] cursor-pointer"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   Add &amp; test monitor
@@ -498,7 +498,7 @@ fetch("${widgetEndpoint}")
               </div>
             </form>
 
-            <div className="divide-y divide-zinc-100 rounded-xl border border-zinc-200 bg-white">
+            <div className="divide-y divide-[#1a1a1a] rounded-xl border border-[#1f1f1f] bg-[#0a0a0a]">
               {data.monitors.length === 0 ? (
                 <div className="p-6 text-center text-xs text-zinc-500">
                   No uptime monitors configured yet.
@@ -514,24 +514,24 @@ fetch("${widgetEndpoint}")
                         <span
                           className={`h-2.5 w-2.5 rounded-full ${
                             mon.lastStatus === "up"
-                              ? "bg-emerald-500"
+                              ? "bg-[#1CD86A]/100"
                               : mon.lastStatus === "down"
-                              ? "bg-red-500"
+                              ? "bg-red-500/100"
                               : mon.lastStatus === "degraded"
                               ? "bg-amber-500"
                               : "bg-zinc-300"
                           }`}
                         />
-                        <span className="text-sm font-medium text-zinc-900">
+                        <span className="text-sm font-medium text-white">
                           {mon.name}
                         </span>
                         {mon.lastLatencyMs != null && (
-                          <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-mono text-zinc-600">
+                          <span className="rounded bg-[#141414] px-1.5 py-0.5 text-[10px] font-mono text-zinc-400">
                             {mon.lastLatencyMs} ms
                           </span>
                         )}
                         {mon.lastStatusCode != null && (
-                          <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-mono text-zinc-600">
+                          <span className="rounded bg-[#141414] px-1.5 py-0.5 text-[10px] font-mono text-zinc-400">
                             HTTP {mon.lastStatusCode}
                           </span>
                         )}
@@ -546,7 +546,7 @@ fetch("${widgetEndpoint}")
                         type="button"
                         disabled={runningMonitorId === mon.id}
                         onClick={() => runMonitorNow(mon.id)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 cursor-pointer"
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#1f1f1f] px-2.5 py-1.5 text-xs font-medium text-zinc-300 hover:bg-[#121212] cursor-pointer"
                       >
                         {runningMonitorId === mon.id ? (
                           <Loader2 className="h-3 w-3 animate-spin" />
@@ -568,11 +568,11 @@ fetch("${widgetEndpoint}")
               )}
             </div>
 
-            <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 space-y-2">
-              <h3 className="text-xs font-semibold text-zinc-800">
+            <div className="rounded-xl border border-[#1f1f1f] bg-[#121212] p-4 space-y-2">
+              <h3 className="text-xs font-semibold text-zinc-200">
                 Automated Cron Endpoint
               </h3>
-              <p className="text-xs text-zinc-600">
+              <p className="text-xs text-zinc-400">
                 Trigger all active monitors every 1–5 minutes using a Cloudflare
                 Cron Trigger or external cron service:
               </p>
@@ -587,7 +587,7 @@ fetch("${widgetEndpoint}")
         {section === "basic" && (
           <div className="space-y-6">
             <div>
-              <h2 className="text-lg font-semibold text-zinc-900">
+              <h2 className="text-lg font-semibold text-white">
                 Basic settings
               </h2>
               <p className="mt-1 text-sm text-zinc-500">
@@ -595,24 +595,24 @@ fetch("${widgetEndpoint}")
               </p>
             </div>
 
-            <div className="rounded-xl border border-zinc-200 bg-white p-6 space-y-4">
+            <div className="rounded-xl border border-[#1f1f1f] bg-[#0a0a0a] p-6 space-y-4">
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-medium text-zinc-700 mb-1">
+                  <label className="block text-xs font-medium text-zinc-300 mb-1">
                     Page Name
                   </label>
                   <input
                     type="text"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm"
+                    className="w-full rounded-lg border border-[#262626] px-3 py-2 text-sm"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-zinc-700 mb-1">
+                  <label className="block text-xs font-medium text-zinc-300 mb-1">
                     URL Slug
                   </label>
-                  <div className="flex items-center rounded-lg border border-zinc-300">
+                  <div className="flex items-center rounded-lg border border-[#262626]">
                     <span className="pl-3 text-xs text-zinc-400">/s/</span>
                     <input
                       type="text"
@@ -625,20 +625,20 @@ fetch("${widgetEndpoint}")
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-zinc-700 mb-1">
+                <label className="block text-xs font-medium text-zinc-300 mb-1">
                   Description
                 </label>
                 <textarea
                   rows={2}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm"
+                  className="w-full rounded-lg border border-[#262626] px-3 py-2 text-sm"
                 />
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-medium text-zinc-700 mb-1">
+                  <label className="block text-xs font-medium text-zinc-300 mb-1">
                     Support Email (receives problem reports)
                   </label>
                   <input
@@ -646,11 +646,11 @@ fetch("${widgetEndpoint}")
                     value={supportEmail}
                     onChange={(e) => setSupportEmail(e.target.value)}
                     placeholder="support@company.com"
-                    className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm"
+                    className="w-full rounded-lg border border-[#262626] px-3 py-2 text-sm"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-zinc-700 mb-1">
+                  <label className="block text-xs font-medium text-zinc-300 mb-1">
                     Support URL (optional external link)
                   </label>
                   <input
@@ -658,11 +658,11 @@ fetch("${widgetEndpoint}")
                     value={supportUrl}
                     onChange={(e) => setSupportUrl(e.target.value)}
                     placeholder="https://support.company.com"
-                    className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm"
+                    className="w-full rounded-lg border border-[#262626] px-3 py-2 text-sm"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-zinc-700 mb-1">
+                  <label className="block text-xs font-medium text-zinc-300 mb-1">
                     Privacy Policy URL
                   </label>
                   <input
@@ -670,11 +670,11 @@ fetch("${widgetEndpoint}")
                     value={privacyPolicyUrl}
                     onChange={(e) => setPrivacyPolicyUrl(e.target.value)}
                     placeholder="https://company.com/privacy"
-                    className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm"
+                    className="w-full rounded-lg border border-[#262626] px-3 py-2 text-sm"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-zinc-700 mb-1">
+                  <label className="block text-xs font-medium text-zinc-300 mb-1">
                     Terms of Service URL
                   </label>
                   <input
@@ -682,13 +682,13 @@ fetch("${widgetEndpoint}")
                     value={termsOfServiceUrl}
                     onChange={(e) => setTermsOfServiceUrl(e.target.value)}
                     placeholder="https://company.com/terms"
-                    className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm"
+                    className="w-full rounded-lg border border-[#262626] px-3 py-2 text-sm"
                   />
                 </div>
               </div>
 
               <div className="flex flex-wrap gap-6 pt-2">
-                <label className="flex items-center gap-2 text-xs font-medium text-zinc-700">
+                <label className="flex items-center gap-2 text-xs font-medium text-zinc-300">
                   <input
                     type="checkbox"
                     checked={isPublished}
@@ -696,7 +696,7 @@ fetch("${widgetEndpoint}")
                   />
                   Publicly accessible
                 </label>
-                <label className="flex items-center gap-2 text-xs font-medium text-zinc-700">
+                <label className="flex items-center gap-2 text-xs font-medium text-zinc-300">
                   <input
                     type="checkbox"
                     checked={isDefault}
@@ -722,7 +722,7 @@ fetch("${widgetEndpoint}")
                       termsOfServiceUrl,
                     })
                   }
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-4 py-2 text-xs font-medium text-white hover:bg-zinc-800 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#1CD86A] text-black hover:bg-[#19c460] px-4 py-2 text-xs font-medium text-black hover:bg-[#19c460] cursor-pointer"
                 >
                   {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                   Save basic settings
@@ -730,19 +730,19 @@ fetch("${widgetEndpoint}")
               </div>
             </div>
 
-            <div className="rounded-xl border border-red-200 bg-red-50/50 p-5 flex items-center justify-between gap-4">
+            <div className="rounded-xl border border-red-500/30 bg-red-500/100/10 p-5 flex items-center justify-between gap-4">
               <div>
-                <h3 className="text-sm font-semibold text-red-900">
+                <h3 className="text-sm font-semibold text-red-300">
                   Delete status page
                 </h3>
-                <p className="text-xs text-red-700">
+                <p className="text-xs text-red-400">
                   Permanently removes this page, its components, incidents, and
                   subscribers.
                 </p>
               </div>
               <button
                 onClick={handleDeletePage}
-                className="rounded-lg bg-red-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-red-500 cursor-pointer"
+                className="rounded-lg bg-red-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-red-500/100 cursor-pointer"
               >
                 Delete page
               </button>
@@ -753,7 +753,7 @@ fetch("${widgetEndpoint}")
         {section === "branding" && (
           <div className="space-y-6">
             <div>
-              <h2 className="text-lg font-semibold text-zinc-900">
+              <h2 className="text-lg font-semibold text-white">
                 Branding and theming
               </h2>
               <p className="mt-1 text-sm text-zinc-500">
@@ -762,10 +762,10 @@ fetch("${widgetEndpoint}")
               </p>
             </div>
 
-            <div className="rounded-xl border border-zinc-200 bg-white p-6 space-y-5">
+            <div className="rounded-xl border border-[#1f1f1f] bg-[#0a0a0a] p-6 space-y-5">
               {/* Logo upload */}
               <div>
-                <label className="block text-xs font-medium text-zinc-700 mb-1.5">
+                <label className="block text-xs font-medium text-zinc-300 mb-1.5">
                   Logo Image
                 </label>
                 <div className="flex flex-wrap items-center gap-3">
@@ -774,9 +774,9 @@ fetch("${widgetEndpoint}")
                     value={logoUrl}
                     onChange={(e) => setLogoUrl(e.target.value)}
                     placeholder="https://... or upload to R2/S3"
-                    className="flex-1 min-w-[220px] rounded-lg border border-zinc-300 px-3 py-2 text-sm"
+                    className="flex-1 min-w-[220px] rounded-lg border border-[#262626] px-3 py-2 text-sm"
                   />
-                  <label className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-zinc-50 px-3.5 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-100 cursor-pointer">
+                  <label className="inline-flex items-center gap-1.5 rounded-lg border border-[#262626] bg-[#121212] px-3.5 py-2 text-xs font-medium text-zinc-300 hover:bg-[#141414] cursor-pointer">
                     {uploadingField === "logos" ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     ) : (
@@ -808,7 +808,7 @@ fetch("${widgetEndpoint}")
 
               {/* Favicon upload */}
               <div>
-                <label className="block text-xs font-medium text-zinc-700 mb-1.5">
+                <label className="block text-xs font-medium text-zinc-300 mb-1.5">
                   Favicon
                 </label>
                 <div className="flex flex-wrap items-center gap-3">
@@ -817,9 +817,9 @@ fetch("${widgetEndpoint}")
                     value={faviconUrl}
                     onChange={(e) => setFaviconUrl(e.target.value)}
                     placeholder="https://... or upload to R2/S3"
-                    className="flex-1 min-w-[220px] rounded-lg border border-zinc-300 px-3 py-2 text-sm"
+                    className="flex-1 min-w-[220px] rounded-lg border border-[#262626] px-3 py-2 text-sm"
                   />
-                  <label className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-zinc-50 px-3.5 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-100 cursor-pointer">
+                  <label className="inline-flex items-center gap-1.5 rounded-lg border border-[#262626] bg-[#121212] px-3.5 py-2 text-xs font-medium text-zinc-300 hover:bg-[#141414] cursor-pointer">
                     {uploadingField === "favicons" ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     ) : (
@@ -841,13 +841,13 @@ fetch("${widgetEndpoint}")
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-medium text-zinc-700 mb-1.5">
+                  <label className="block text-xs font-medium text-zinc-300 mb-1.5">
                     Public Page Theme
                   </label>
                   <select
                     value={theme}
                     onChange={(e) => setTheme(e.target.value)}
-                    className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm"
+                    className="w-full rounded-lg border border-[#262626] bg-[#0a0a0a] px-3 py-2 text-sm"
                   >
                     <option value="dark">Dark (incident.io dark)</option>
                     <option value="light">Light</option>
@@ -855,7 +855,7 @@ fetch("${widgetEndpoint}")
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-zinc-700 mb-1.5">
+                  <label className="block text-xs font-medium text-zinc-300 mb-1.5">
                     Brand Accent Color
                   </label>
                   <div className="flex items-center gap-2">
@@ -863,19 +863,19 @@ fetch("${widgetEndpoint}")
                       type="color"
                       value={brandColor}
                       onChange={(e) => setBrandColor(e.target.value)}
-                      className="h-9 w-12 rounded border border-zinc-300 p-0.5 cursor-pointer"
+                      className="h-9 w-12 rounded border border-[#262626] p-0.5 cursor-pointer"
                     />
                     <input
                       type="text"
                       value={brandColor}
                       onChange={(e) => setBrandColor(e.target.value)}
-                      className="flex-1 rounded-lg border border-zinc-300 px-3 py-2 text-sm font-mono"
+                      className="flex-1 rounded-lg border border-[#262626] px-3 py-2 text-sm font-mono"
                     />
                   </div>
                 </div>
               </div>
 
-              <label className="flex items-center gap-2 text-xs font-medium text-zinc-700">
+              <label className="flex items-center gap-2 text-xs font-medium text-zinc-300">
                 <input
                   type="checkbox"
                   checked={hidePoweredBy}
@@ -896,7 +896,7 @@ fetch("${widgetEndpoint}")
                       hidePoweredBy,
                     })
                   }
-                  className="rounded-lg bg-zinc-900 px-4 py-2 text-xs font-medium text-white hover:bg-zinc-800 cursor-pointer"
+                  className="rounded-lg bg-[#1CD86A] text-black hover:bg-[#19c460] px-4 py-2 text-xs font-medium text-black hover:bg-[#19c460] cursor-pointer"
                 >
                   Save branding
                 </button>
@@ -908,7 +908,7 @@ fetch("${widgetEndpoint}")
         {section === "customization" && (
           <div className="space-y-6">
             <div>
-              <h2 className="text-lg font-semibold text-zinc-900">
+              <h2 className="text-lg font-semibold text-white">
                 Customization
               </h2>
               <p className="mt-1 text-sm text-zinc-500">
@@ -916,33 +916,33 @@ fetch("${widgetEndpoint}")
               </p>
             </div>
 
-            <div className="rounded-xl border border-zinc-200 bg-white p-6 space-y-4">
+            <div className="rounded-xl border border-[#1f1f1f] bg-[#0a0a0a] p-6 space-y-4">
               <div>
-                <label className="block text-xs font-medium text-zinc-700 mb-1">
+                <label className="block text-xs font-medium text-zinc-300 mb-1">
                   Operational Banner Title
                 </label>
                 <input
                   type="text"
                   value={operationalTitle}
                   onChange={(e) => setOperationalTitle(e.target.value)}
-                  className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm"
+                  className="w-full rounded-lg border border-[#262626] px-3 py-2 text-sm"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-zinc-700 mb-1">
+                <label className="block text-xs font-medium text-zinc-300 mb-1">
                   Operational Banner Subtitle
                 </label>
                 <input
                   type="text"
                   value={operationalSubtitle}
                   onChange={(e) => setOperationalSubtitle(e.target.value)}
-                  className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm"
+                  className="w-full rounded-lg border border-[#262626] px-3 py-2 text-sm"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-zinc-700 mb-1">
+                <label className="block text-xs font-medium text-zinc-300 mb-1">
                   Custom Footer Text
                 </label>
                 <input
@@ -950,12 +950,12 @@ fetch("${widgetEndpoint}")
                   value={customFooterText}
                   onChange={(e) => setCustomFooterText(e.target.value)}
                   placeholder="© 2027 Your Company"
-                  className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm"
+                  className="w-full rounded-lg border border-[#262626] px-3 py-2 text-sm"
                 />
               </div>
 
               <div className="grid gap-2.5 pt-2 sm:grid-cols-2">
-                <label className="flex items-center gap-2 text-xs text-zinc-700">
+                <label className="flex items-center gap-2 text-xs text-zinc-300">
                   <input
                     type="checkbox"
                     checked={showReportProblem}
@@ -963,7 +963,7 @@ fetch("${widgetEndpoint}")
                   />
                   Show &ldquo;Report a problem&rdquo; button
                 </label>
-                <label className="flex items-center gap-2 text-xs text-zinc-700">
+                <label className="flex items-center gap-2 text-xs text-zinc-300">
                   <input
                     type="checkbox"
                     checked={showSubscribeButton}
@@ -971,7 +971,7 @@ fetch("${widgetEndpoint}")
                   />
                   Show &ldquo;Subscribe to updates&rdquo; button
                 </label>
-                <label className="flex items-center gap-2 text-xs text-zinc-700">
+                <label className="flex items-center gap-2 text-xs text-zinc-300">
                   <input
                     type="checkbox"
                     checked={allowEmailSubscriptions}
@@ -981,7 +981,7 @@ fetch("${widgetEndpoint}")
                   />
                   Allow Email subscriptions (Resend)
                 </label>
-                <label className="flex items-center gap-2 text-xs text-zinc-700">
+                <label className="flex items-center gap-2 text-xs text-zinc-300">
                   <input
                     type="checkbox"
                     checked={allowRssSubscriptions}
@@ -989,7 +989,7 @@ fetch("${widgetEndpoint}")
                   />
                   Enable RSS feed (/rss.xml)
                 </label>
-                <label className="flex items-center gap-2 text-xs text-zinc-700">
+                <label className="flex items-center gap-2 text-xs text-zinc-300">
                   <input
                     type="checkbox"
                     checked={allowWebhookSubscriptions}
@@ -1016,7 +1016,7 @@ fetch("${widgetEndpoint}")
                       allowWebhookSubscriptions,
                     })
                   }
-                  className="rounded-lg bg-zinc-900 px-4 py-2 text-xs font-medium text-white hover:bg-zinc-800 cursor-pointer"
+                  className="rounded-lg bg-[#1CD86A] text-black hover:bg-[#19c460] px-4 py-2 text-xs font-medium text-black hover:bg-[#19c460] cursor-pointer"
                 >
                   Save customization
                 </button>
@@ -1028,7 +1028,7 @@ fetch("${widgetEndpoint}")
         {section === "page_views" && (
           <div className="space-y-6">
             <div>
-              <h2 className="text-lg font-semibold text-zinc-900">
+              <h2 className="text-lg font-semibold text-white">
                 Page views
               </h2>
               <p className="mt-1 text-sm text-zinc-500">
@@ -1037,12 +1037,12 @@ fetch("${widgetEndpoint}")
               </p>
             </div>
 
-            <div className="rounded-xl border border-zinc-200 bg-white p-6">
+            <div className="rounded-xl border border-[#1f1f1f] bg-[#0a0a0a] p-6">
               <div className="mb-6">
                 <span className="text-xs font-medium text-zinc-500">
                   30-Day Total Views
                 </span>
-                <p className="text-3xl font-bold text-zinc-900">
+                <p className="text-3xl font-bold text-white">
                   {totalViews.toLocaleString()}
                 </p>
               </div>
@@ -1063,7 +1063,7 @@ fetch("${widgetEndpoint}")
                         style={{
                           height: `${Math.max(8, (pv.views / maxDayViews) * 100)}%`,
                         }}
-                        className="w-full rounded-t bg-emerald-500/80 group-hover:bg-emerald-600 transition"
+                        className="w-full rounded-t bg-[#1CD86A]/100/80 group-hover:bg-emerald-600 transition"
                         title={`${pv.day}: ${pv.views} views`}
                       />
                     </div>
@@ -1077,7 +1077,7 @@ fetch("${widgetEndpoint}")
         {section === "subscriptions" && (
           <div className="space-y-6">
             <div>
-              <h2 className="text-lg font-semibold text-zinc-900">
+              <h2 className="text-lg font-semibold text-white">
                 Subscriptions ({data.subscribers.length})
               </h2>
               <p className="mt-1 text-sm text-zinc-500">
@@ -1088,14 +1088,14 @@ fetch("${widgetEndpoint}")
 
             <form
               onSubmit={addSubscriber}
-              className="flex flex-wrap items-center gap-2 rounded-xl border border-zinc-200 bg-white p-4"
+              className="flex flex-wrap items-center gap-2 rounded-xl border border-[#1f1f1f] bg-[#0a0a0a] p-4"
             >
               <select
                 value={subChannel}
                 onChange={(e) =>
                   setSubChannel(e.target.value as "email" | "webhook")
                 }
-                className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs"
+                className="rounded-lg border border-[#262626] bg-[#0a0a0a] px-3 py-2 text-xs"
               >
                 <option value="email">Email</option>
                 <option value="webhook">Webhook URL</option>
@@ -1110,18 +1110,18 @@ fetch("${widgetEndpoint}")
                     ? "customer@company.com"
                     : "https://hooks.slack.com/services/..."
                 }
-                className="flex-1 min-w-[220px] rounded-lg border border-zinc-300 px-3 py-2 text-xs"
+                className="flex-1 min-w-[220px] rounded-lg border border-[#262626] px-3 py-2 text-xs"
               />
               <button
                 type="submit"
-                className="inline-flex items-center gap-1 rounded-lg bg-zinc-900 px-3.5 py-2 text-xs font-medium text-white hover:bg-zinc-800 cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg bg-[#1CD86A] text-black hover:bg-[#19c460] px-3.5 py-2 text-xs font-medium text-black hover:bg-[#19c460] cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Add subscriber
               </button>
             </form>
 
-            <div className="divide-y divide-zinc-100 rounded-xl border border-zinc-200 bg-white">
+            <div className="divide-y divide-[#1a1a1a] rounded-xl border border-[#1f1f1f] bg-[#0a0a0a]">
               {data.subscribers.length === 0 ? (
                 <div className="p-6 text-center text-xs text-zinc-500">
                   No subscribers yet.
@@ -1134,14 +1134,14 @@ fetch("${widgetEndpoint}")
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="truncate text-sm font-medium text-zinc-900">
+                        <span className="truncate text-sm font-medium text-white">
                           {sub.endpoint}
                         </span>
-                        <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium uppercase text-zinc-600">
+                        <span className="rounded bg-[#141414] px-1.5 py-0.5 text-[10px] font-medium uppercase text-zinc-400">
                           {sub.channel}
                         </span>
                         {sub.verified ? (
-                          <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700">
+                          <span className="rounded bg-[#1CD86A]/10 px-1.5 py-0.5 text-[10px] font-medium text-[#1CD86A]">
                             Verified
                           </span>
                         ) : (
@@ -1172,7 +1172,7 @@ fetch("${widgetEndpoint}")
         {section === "templates" && (
           <div className="space-y-6">
             <div>
-              <h2 className="text-lg font-semibold text-zinc-900">
+              <h2 className="text-lg font-semibold text-white">
                 Templates and drafting
               </h2>
               <p className="mt-1 text-sm text-zinc-500">
@@ -1183,7 +1183,7 @@ fetch("${widgetEndpoint}")
 
             <form
               onSubmit={createTemplate}
-              className="rounded-xl border border-zinc-200 bg-white p-5 space-y-3"
+              className="rounded-xl border border-[#1f1f1f] bg-[#0a0a0a] p-5 space-y-3"
             >
               <div className="grid gap-3 sm:grid-cols-2">
                 <input
@@ -1192,7 +1192,7 @@ fetch("${widgetEndpoint}")
                   value={tplName}
                   onChange={(e) => setTplName(e.target.value)}
                   placeholder="Template name (e.g. API Latency Spike)"
-                  className="rounded-lg border border-zinc-300 px-3 py-2 text-xs"
+                  className="rounded-lg border border-[#262626] px-3 py-2 text-xs"
                 />
                 <select
                   value={tplType}
@@ -1201,7 +1201,7 @@ fetch("${widgetEndpoint}")
                       e.target.value as "incident" | "maintenance" | "notice"
                     )
                   }
-                  className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs"
+                  className="rounded-lg border border-[#262626] bg-[#0a0a0a] px-3 py-2 text-xs"
                 >
                   <option value="incident">Incident</option>
                   <option value="maintenance">Scheduled Maintenance</option>
@@ -1214,7 +1214,7 @@ fetch("${widgetEndpoint}")
                 value={tplTitle}
                 onChange={(e) => setTplTitle(e.target.value)}
                 placeholder="Default public incident title"
-                className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-xs"
+                className="w-full rounded-lg border border-[#262626] px-3 py-2 text-xs"
               />
               <textarea
                 rows={3}
@@ -1222,19 +1222,19 @@ fetch("${widgetEndpoint}")
                 value={tplMessage}
                 onChange={(e) => setTplMessage(e.target.value)}
                 placeholder="Default public message body..."
-                className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-xs"
+                className="w-full rounded-lg border border-[#262626] px-3 py-2 text-xs"
               />
               <div className="flex justify-end">
                 <button
                   type="submit"
-                  className="rounded-lg bg-zinc-900 px-3.5 py-2 text-xs font-medium text-white hover:bg-zinc-800 cursor-pointer"
+                  className="rounded-lg bg-[#1CD86A] text-black hover:bg-[#19c460] px-3.5 py-2 text-xs font-medium text-black hover:bg-[#19c460] cursor-pointer"
                 >
                   Save template
                 </button>
               </div>
             </form>
 
-            <div className="divide-y divide-zinc-100 rounded-xl border border-zinc-200 bg-white">
+            <div className="divide-y divide-[#1a1a1a] rounded-xl border border-[#1f1f1f] bg-[#0a0a0a]">
               {data.templates.length === 0 ? (
                 <div className="p-6 text-center text-xs text-zinc-500">
                   No templates yet.
@@ -1247,14 +1247,14 @@ fetch("${widgetEndpoint}")
                   >
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-sm font-semibold text-zinc-900">
+                        <span className="text-sm font-semibold text-white">
                           {tpl.name}
                         </span>
-                        <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium capitalize text-zinc-600">
+                        <span className="rounded bg-[#141414] px-1.5 py-0.5 text-[10px] font-medium capitalize text-zinc-400">
                           {tpl.type}
                         </span>
                       </div>
-                      <p className="mt-1 text-xs font-medium text-zinc-700">
+                      <p className="mt-1 text-xs font-medium text-zinc-300">
                         {tpl.title}
                       </p>
                       <p className="mt-0.5 text-xs text-zinc-500 line-clamp-2">
@@ -1264,7 +1264,7 @@ fetch("${widgetEndpoint}")
                     <div className="flex items-center gap-2 shrink-0">
                       <button
                         onClick={() => onUseTemplate(tpl)}
-                        className="rounded-lg border border-zinc-200 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 cursor-pointer"
+                        className="rounded-lg border border-[#1f1f1f] px-3 py-1.5 text-xs font-medium text-zinc-300 hover:bg-[#121212] cursor-pointer"
                       >
                         Use template
                       </button>
@@ -1285,7 +1285,7 @@ fetch("${widgetEndpoint}")
         {section === "widget_api" && (
           <div className="space-y-6">
             <div>
-              <h2 className="text-lg font-semibold text-zinc-900">
+              <h2 className="text-lg font-semibold text-white">
                 Widget API
               </h2>
               <p className="mt-1 text-sm text-zinc-500">
@@ -1294,13 +1294,13 @@ fetch("${widgetEndpoint}")
               </p>
             </div>
 
-            <div className="rounded-xl border border-zinc-200 bg-white p-6 space-y-4">
+            <div className="rounded-xl border border-[#1f1f1f] bg-[#0a0a0a] p-6 space-y-4">
               <div>
-                <label className="block text-xs font-medium text-zinc-700 mb-1">
+                <label className="block text-xs font-medium text-zinc-300 mb-1">
                   Public JSON Endpoint
                 </label>
                 <div className="flex items-center gap-2">
-                  <code className="flex-1 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs font-mono text-zinc-800 overflow-x-auto">
+                  <code className="flex-1 rounded-lg border border-[#1f1f1f] bg-[#121212] px-3 py-2 text-xs font-mono text-zinc-200 overflow-x-auto">
                     {widgetEndpoint}
                   </code>
                   <button
@@ -1310,7 +1310,7 @@ fetch("${widgetEndpoint}")
                       setCopiedWidget(true);
                       setTimeout(() => setCopiedWidget(false), 2000);
                     }}
-                    className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 px-3 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50 cursor-pointer"
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#1f1f1f] px-3 py-2 text-xs font-medium text-zinc-300 hover:bg-[#121212] cursor-pointer"
                   >
                     {copiedWidget ? (
                       <Check className="h-3.5 w-3.5 text-emerald-600" />
@@ -1323,7 +1323,7 @@ fetch("${widgetEndpoint}")
               </div>
 
               <div>
-                <label className="flex items-center gap-1.5 text-xs font-medium text-zinc-700 mb-1">
+                <label className="flex items-center gap-1.5 text-xs font-medium text-zinc-300 mb-1">
                   <Code2 className="h-3.5 w-3.5" />
                   JavaScript Snippet
                 </label>

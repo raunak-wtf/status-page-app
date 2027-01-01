@@ -2,17 +2,87 @@
 
 @layer base {
   :root {
-    --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
+    --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+    --font-serif: var(--font-instrument-serif), Georgia, serif;
+
+    /* Cognix AI + Vercel Dark Design Tokens */
+    --cognix-green: #1cd86a;
+    --cognix-green-deep: #0b7a3f;
+    --surface-0: #000000;
+    --surface-1: #0a0a0a;
+    --surface-2: #121212;
+    --surface-3: #141414;
+    --border-hairline: #1f1f1f;
+    --border-hover: #3c3c3c;
   }
 
   * {
-    border-color: rgb(229 231 235);
+    border-color: var(--border-hairline);
   }
 
   body {
     font-family: var(--font-sans);
+    background-color: var(--surface-0);
+    color: #ffffff;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
+
+  h1, h2, h3 {
+    letter-spacing: -0.02em;
+  }
+}
+
+/* Subtle Cognix dither dot-grid canvas */
+.bg-dither-grid {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.085) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.bg-dither-glow {
+  background:
+    radial-gradient(60% 45% at 50% 0%, rgba(28, 216, 106, 0.09) 0%, rgba(0, 0, 0, 0) 70%),
+    radial-gradient(rgba(255, 255, 255, 0.065) 1px, transparent 1px);
+  background-size: 100% 100%, 20px 20px;
+}
+
+.font-editorial {
+  font-family: var(--font-serif);
+}
+
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes statusPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(28, 216, 106, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(28, 216, 106, 0);
+  }
+}
+
+.animate-fade-up {
+  animation: fadeUp 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-fade-up-delay-1 {
+  animation: fadeUp 0.48s cubic-bezier(0.16, 1, 0.3, 1) 60ms both;
+}
+
+.animate-fade-up-delay-2 {
+  animation: fadeUp 0.54s cubic-bezier(0.16, 1, 0.3, 1) 120ms both;
+}
+
+.animate-status-pulse {
+  animation: statusPulse 2.4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }

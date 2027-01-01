@@ -36,7 +36,7 @@ function StatusIcon({
   className?: string;
 }) {
   if (status === "operational") {
-    return <CheckCircle2 className={`${className} text-emerald-500`} />;
+    return <CheckCircle2 className={`${className} text-[#1CD86A]`} />;
   }
   if (status === "under_maintenance") {
     return <Wrench className={`${className} text-blue-500`} />;
@@ -112,9 +112,9 @@ function ComponentRow({
                 <div
                   key={d.day}
                   onMouseEnter={() => setHoveredDay(d)}
-                  className={`h-full flex-1 rounded-[2px] transition-opacity cursor-pointer ${barColor} ${
+                  className={`h-full flex-1 rounded-[2px] transition-all duration-150 cursor-pointer hover:scale-y-115 ${barColor} ${
                     hoveredDay && hoveredDay.day !== d.day
-                      ? "opacity-65"
+                      ? "opacity-55"
                       : "opacity-100"
                   }`}
                 />
@@ -189,9 +189,9 @@ export function PublicStatusPageClient({
     { headerBg: string; border: string; iconColor: string }
   > = {
     operational: {
-      headerBg: isDark ? "bg-emerald-950/80" : "bg-emerald-50",
-      border: isDark ? "border-emerald-800/60" : "border-emerald-200",
-      iconColor: "text-emerald-400",
+      headerBg: isDark ? "bg-[#0b7a3f]/25" : "bg-emerald-50",
+      border: isDark ? "border-[#1CD86A]/30" : "border-emerald-200",
+      iconColor: "text-[#1CD86A]",
     },
     under_maintenance: {
       headerBg: isDark ? "bg-blue-950/80" : "bg-blue-50",
@@ -221,10 +221,12 @@ export function PublicStatusPageClient({
   return (
     <div
       className={`min-h-screen ${
-        isDark ? "bg-[#0d0e10] text-zinc-100" : "bg-zinc-50 text-zinc-900"
+        isDark
+          ? "bg-black bg-dither-glow text-white"
+          : "bg-[#f7f7f6] text-zinc-900"
       }`}
     >
-      <div className="mx-auto max-w-3xl px-4 py-10">
+      <div className="mx-auto max-w-3xl px-4 py-12">
         {/* Header matching Screenshot 3 */}
         <header className="flex flex-wrap items-center justify-between gap-4 mb-8">
           <Link href={`/s/${page.slug}`} className="flex items-center gap-3">
@@ -299,21 +301,30 @@ export function PublicStatusPageClient({
           </div>
         )}
 
-        {/* Overall Status Banner (matches Screenshot 3 two-tone card) */}
+        {/* Overall Status Banner (Vercel Pure Dark + Cognix Green pulse) */}
         <section
-          className={`overflow-hidden rounded-xl border mb-7 ${bStyle.border}`}
+          className={`overflow-hidden rounded-xl border mb-7 animate-fade-up ${bStyle.border}`}
         >
-          <div className={`flex items-center gap-2.5 px-5 py-4 ${bStyle.headerBg}`}>
-            <StatusIcon status={overall.status} className="h-5 w-5 shrink-0" />
-            <h1 className="text-base font-semibold">
-              {overall.status === "operational"
-                ? page.operationalTitle
-                : overall.title}
-            </h1>
+          <div className={`flex items-center justify-between gap-2.5 px-5 py-4 ${bStyle.headerBg}`}>
+            <div className="flex items-center gap-3">
+              {overall.status === "operational" ? (
+                <span className="h-2.5 w-2.5 rounded-full bg-[#1CD86A] animate-status-pulse shrink-0" />
+              ) : (
+                <StatusIcon status={overall.status} className="h-5 w-5 shrink-0" />
+              )}
+              <h1 className="text-base font-medium tracking-[-0.02em]">
+                {overall.status === "operational"
+                  ? page.operationalTitle
+                  : overall.title}
+              </h1>
+            </div>
+            <span className="text-[11px] font-mono uppercase tracking-wider opacity-70">
+              Live
+            </span>
           </div>
           <div
             className={`px-5 py-4 text-sm ${
-              isDark ? "bg-[#121316] text-zinc-300" : "bg-white text-zinc-600"
+              isDark ? "bg-[#0a0a0a] text-[#B9B9B5]" : "bg-white text-zinc-600"
             }`}
           >
             {overall.status === "operational"
@@ -377,11 +388,11 @@ export function PublicStatusPageClient({
           </section>
         )}
 
-        {/* System Status Card (matches Screenshot 3 & video) */}
+        {/* System Status Card */}
         <section
-          className={`rounded-xl border ${
+          className={`rounded-xl border animate-fade-up-delay-1 ${
             isDark
-              ? "border-zinc-800 bg-[#121316]"
+              ? "border-[#1f1f1f] bg-[#0a0a0a]/95 backdrop-blur-xs"
               : "border-zinc-200 bg-white"
           }`}
         >

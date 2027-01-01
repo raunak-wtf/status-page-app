@@ -44,17 +44,23 @@ export function AuthForm({ mode }: { mode: "setup" | "login" }) {
   }
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100 flex items-center justify-center p-4">
-      <div className="w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-900/70 p-8 shadow-2xl">
-        <div className="flex items-center gap-3 mb-6">
-          <div className="h-10 w-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
-            {mode === "setup" ? <ShieldCheck className="h-5 w-5" /> : <Lock className="h-5 w-5" />}
+    <div className="min-h-screen bg-black bg-dither-glow text-white flex items-center justify-center p-4">
+      <div className="w-full max-w-md rounded-2xl border border-[#1f1f1f] bg-[#0a0a0a]/95 backdrop-blur-md p-8 shadow-2xl animate-fade-up">
+        <div className="flex items-center gap-3.5 mb-6">
+          <div className="h-10 w-10 rounded-xl bg-[#1CD86A]/10 border border-[#1CD86A]/30 flex items-center justify-center text-[#1CD86A]">
+            {mode === "setup" ? (
+              <ShieldCheck className="h-5 w-5" />
+            ) : (
+              <Lock className="h-5 w-5" />
+            )}
           </div>
           <div>
-            <h1 className="text-xl font-semibold tracking-tight">
-              {mode === "setup" ? "Initialize Admin Account" : "Sign in to Status Admin"}
+            <h1 className="text-xl font-medium tracking-[-0.02em]">
+              {mode === "setup"
+                ? "Initialize Admin Account"
+                : "Sign in to Status Admin"}
             </h1>
-            <p className="text-xs text-zinc-400">
+            <p className="text-xs text-[#B9B9B5]">
               {mode === "setup"
                 ? "One-time setup. Public sign-up locks permanently after this."
                 : "Sign-in only. Access is restricted to the administrator."}
@@ -63,7 +69,7 @@ export function AuthForm({ mode }: { mode: "setup" | "login" }) {
         </div>
 
         {error && (
-          <div className="mb-4 rounded-lg border border-red-500/40 bg-red-500/10 px-3.5 py-2.5 text-sm text-red-300">
+          <div className="mb-4 rounded-lg border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-300">
             {error}
           </div>
         )}
@@ -79,8 +85,8 @@ export function AuthForm({ mode }: { mode: "setup" | "login" }) {
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="Jane Doe"
-                className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3.5 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-emerald-500 focus:outline-none"
+                placeholder="Raunak"
+                className="w-full rounded-lg border border-[#262626] bg-[#000000] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-600 focus:border-[#1CD86A] focus:outline-none transition"
               />
             </div>
           )}
@@ -96,7 +102,7 @@ export function AuthForm({ mode }: { mode: "setup" | "login" }) {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="admin@company.com"
-              className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3.5 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-emerald-500 focus:outline-none"
+              className="w-full rounded-lg border border-[#262626] bg-[#000000] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-600 focus:border-[#1CD86A] focus:outline-none transition"
             />
           </div>
 
@@ -111,8 +117,10 @@ export function AuthForm({ mode }: { mode: "setup" | "login" }) {
               autoComplete={mode === "setup" ? "new-password" : "current-password"}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder={mode === "setup" ? "At least 10 characters" : "••••••••••••"}
-              className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3.5 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-emerald-500 focus:outline-none"
+              placeholder={
+                mode === "setup" ? "At least 10 characters" : "••••••••••••"
+              }
+              className="w-full rounded-lg border border-[#262626] bg-[#000000] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-600 focus:border-[#1CD86A] focus:outline-none transition"
             />
           </div>
 
@@ -125,8 +133,8 @@ export function AuthForm({ mode }: { mode: "setup" | "login" }) {
                 type="text"
                 value={initialPageName}
                 onChange={(e) => setInitialPageName(e.target.value)}
-                placeholder="Acme Cloud Status"
-                className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3.5 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-emerald-500 focus:outline-none"
+                placeholder="Cognix AI Status"
+                className="w-full rounded-lg border border-[#262626] bg-[#000000] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-600 focus:border-[#1CD86A] focus:outline-none transition"
               />
             </div>
           )}
@@ -134,7 +142,7 @@ export function AuthForm({ mode }: { mode: "setup" | "login" }) {
           <button
             type="submit"
             disabled={loading}
-            className="w-full mt-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-zinc-950 font-semibold text-sm py-2.5 px-4 flex items-center justify-center gap-2 transition cursor-pointer"
+            className="w-full mt-2 rounded-lg bg-[#1CD86A] hover:bg-[#19c460] disabled:opacity-50 text-black font-semibold text-sm py-2.5 px-4 flex items-center justify-center gap-2 transition cursor-pointer"
           >
             {loading && <Loader2 className="h-4 w-4 animate-spin" />}
             {mode === "setup" ? "Create Admin & Launch" : "Sign In"}

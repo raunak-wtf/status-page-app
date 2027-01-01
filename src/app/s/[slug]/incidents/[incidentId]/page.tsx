@@ -73,7 +73,9 @@ export default async function PublicIncidentDetailPage({
   return (
     <div
       className={`min-h-screen ${
-        isDark ? "bg-[#0d0e10] text-zinc-100" : "bg-zinc-50 text-zinc-900"
+        isDark
+          ? "bg-black bg-dither-glow text-white"
+          : "bg-[#f7f7f6] text-zinc-900"
       }`}
     >
       <div className="mx-auto max-w-3xl px-4 py-10">

@@ -1,43 +1,140 @@
-# Open-Source Status Page App
+<div align="center">
+  <img src="./public/readme-banner.svg" alt="Open-Source Status Page Banner" width="100%" />
 
-A clean, self-hostable open-source status page platform inspired by **incident.io** and **Atlassian Statuspage**. Built with **Next.js 15**, **Neon PostgreSQL (Drizzle ORM)**, **Cloudflare R2 / S3**, **Resend**, and **Cloudflare Workers / Pages** (`@opennextjs/cloudflare`).
+  <br />
+  <br />
 
-## Features
+  <h1>Status Page App</h1>
+  <p>
+    <strong>A modern, self-hostable open-source status page platform inspired by incident.io &amp; Atlassian Statuspage.</strong><br />
+    Crafted with a pure-dark <strong>Vercel Geist</strong> aesthetic &amp; <strong>Cognix AI</strong> design tokens.
+  </p>
 
-- **Multi-Status-Page Admin Portal (`/admin`)**: Create, configure, and manage multiple independent status pages from one admin workspace.
-- **Strict Single-Admin Auth (`/setup` & `/login`)**: First-run setup creates the single administrator account in PostgreSQL and permanently locks public sign-up. Sessions are server-side (`sessions` table), HMAC-signed HTTP-only cookies, PBKDF2-SHA256 password hashing, plus Postgres-backed login rate limiting (`429` after 10 failed attempts / 15 min).
-- **Private Cloudflare R2 / S3 Proxy (`/api/assets/*`)**: Leave `S3_PUBLIC_URL` blank to keep your R2 bucket 100% private — uploaded logos and favicons are served through `/api/assets/*` using SigV4 signing with 1-year edge caching (no `r2.dev` or R2 CORS setup needed).
-- **Automated Uptime Monitors (`/api/cron/monitors`)**: Configure HTTP/HTTPS endpoint pings linked to components, auto-update component statuses, and optionally auto-create incidents on consecutive failures.
-- **Custom Domain Routing**: Attach a custom hostname (e.g. `status.yourdomain.com`) per status page in Settings -> Custom domain and route via Next.js middleware.
-- **Components & Groups**: Add/reorder components, group components, toggle public visibility and uptime display, configure historical display mode (`Coloured bars and uptime percentage`, `Coloured bars only`, `Nothing`), and uptime decimal places with a live preview.
-- **Incidents, Scheduled Maintenance & Notices**: Full lifecycle updates (`investigating` -> `identified` -> `monitoring` -> `resolved`, `scheduled` -> `in_progress` -> `completed`), automatic component status updates, and reusable templates.
-- **Public Status Pages (`/s/[slug]`)**:
-  - 90-day interactive uptime bars with per-day hover tooltips and date-range pagination
-  - Dark & Light theming, custom logos & favicons uploaded to Cloudflare R2 / S3
-  - Subscribe to updates via **Email (Resend)**, **RSS (`/s/[slug]/rss.xml`)**, or **Webhook** (all components or specific components)
-  - **Report a problem** modal that saves reports to the admin inbox and notifies your support email
-  - **History timeline (`/s/[slug]/history`)** with type tabs (`All`, `Incidents`, `Maintenance`, `Notices`) and component filters
-  - **Widget API (`/api/public/[slug]/widget`)** with CORS enabled for embedding live status anywhere
+  <p>
+    <a href="https://nextjs.org"><img src="https://img.shields.io/badge/Next.js_15-000000?style=for-the-badge&logo=nextdotjs&logoColor=white" alt="Next.js 15" /></a>
+    <a href="https://workers.cloudflare.com"><img src="https://img.shields.io/badge/Cloudflare_Workers-F38020?style=for-the-badge&logo=cloudflareworkers&logoColor=white" alt="Cloudflare Workers" /></a>
+    <a href="https://developers.cloudflare.com/r2/"><img src="https://img.shields.io/badge/Cloudflare_R2-F38020?style=for-the-badge&logo=cloudflare&logoColor=white" alt="Cloudflare R2" /></a>
+    <a href="https://neon.tech"><img src="https://img.shields.io/badge/Neon_Postgres-00E599?style=for-the-badge&logo=postgresql&logoColor=000000" alt="Neon Postgres" /></a>
+    <a href="https://resend.com"><img src="https://img.shields.io/badge/Resend-000000?style=for-the-badge&logo=resend&logoColor=white" alt="Resend" /></a>
+    <a href="https://orm.drizzle.team"><img src="https://img.shields.io/badge/Drizzle_ORM-C5F74F?style=for-the-badge&logo=drizzle&logoColor=000000" alt="Drizzle ORM" /></a>
+    <a href="https://tailwindcss.com"><img src="https://img.shields.io/badge/Tailwind_CSS_v4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white" alt="Tailwind CSS" /></a>
+    <a href="https://www.typescriptlang.org"><img src="https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" /></a>
+  </p>
+</div>
+
+---
+
+## Powered By
+
+| Technology | Role in Architecture |
+| :--- | :--- |
+| ![Next.js](https://img.shields.io/badge/-Next.js_15-000000?style=flat-square&logo=nextdotjs&logoColor=white) | App Router, Server Components, API routes & Edge Middleware |
+| ![Cloudflare](https://img.shields.io/badge/-Cloudflare_Workers_&_Pages-F38020?style=flat-square&logo=cloudflare&logoColor=white) | Global edge deployment via `@opennextjs/cloudflare` & GitHub Builds |
+| ![Cloudflare R2](https://img.shields.io/badge/-Cloudflare_R2_/_S3-F38020?style=flat-square&logo=cloudflare&logoColor=white) | Private object storage for logos & favicons, proxied securely via `/api/assets/*` |
+| ![Neon](https://img.shields.io/badge/-Neon_Serverless_Postgres-00E599?style=flat-square&logo=postgresql&logoColor=000000) | Serverless PostgreSQL database with Drizzle ORM (`@neondatabase/serverless`) |
+| ![Resend](https://img.shields.io/badge/-Resend-000000?style=flat-square&logo=resend&logoColor=white) | Transactional emails for subscriber verification, incident alerts & problem reports |
+| ![Cognix AI](https://img.shields.io/badge/-Cognix_AI_Brand_Tokens-1CD86A?style=flat-square&logoColor=000000) | Pure-dark `#000000` canvas, `#1CD86A` Cognix Green pulse beacons, dither dot-grid & Geist typography |
+
+---
+
+## Key Features
+
+### Multi-Status-Page Admin Portal (`/admin`)
+- **Multiple Status Pages**: Create, manage, and switch between unlimited status pages from one unified dark-mode dashboard.
+- **Strict First-Run Single-Admin Auth (`/setup` & `/login`)**:
+  - Public sign-up is disabled by design — the very first user creates the Admin account at `/setup`, which permanently locks registration (`403 Forbidden`).
+  - WebCrypto **PBKDF2-SHA256** password hashing, server-side PostgreSQL sessions, HMAC-signed `HttpOnly` cookies, same-origin CSRF protection, and Postgres-backed **login rate limiting** (`429 Too Many Requests` after 10 failed attempts / 15 min).
+- **Components & Groups**: Reorder components, organize into collapsible groups, toggle visibility and uptime charts, choose historical display mode (`Coloured bars and uptime percentage`, `Coloured bars only`, `Nothing`), and configure uptime decimal places with a live preview.
+- **Incidents, Scheduled Maintenance & Notices**: Full lifecycle updates (`investigating` → `identified` → `monitoring` → `resolved`; `scheduled` → `in_progress` → `completed`), automatic component status transitions, and reusable incident templates.
+- **Automated HTTP/HTTPS Uptime Monitors (`/api/cron/monitors`)**: Ping endpoints on a schedule, track latency & status codes, auto-update linked components, and optionally auto-open incidents after 2 consecutive failures.
+- **Private Cloudflare R2 / S3 Asset Proxy (`/api/assets/*`)**: Upload logos & favicons directly from the Branding tab — works with a **100% private R2 bucket** (no `r2.dev` or R2 CORS setup required).
+- **Custom Domain Routing**: Map any subdomain (e.g. `status.yourdomain.com`) per status page via **Settings → Custom domain** and automatic Next.js middleware rewriting.
+
+### Public Status Pages (`/s/[slug]`)
+- **90-Day Interactive Uptime Bars**: Hover any day for date, status, and incident details; paginate across historical 90-day windows.
+- **Multi-Channel Subscriptions**: Email (with Resend confirmation & one-click unsubscribe), **RSS feed** (`/s/[slug]/rss.xml`), and **Webhooks** (all components or specific components).
+- **Report a Problem**: Visitor-facing modal that logs issues in the admin Overview inbox and emails your `supportEmail`.
+- **History Timeline (`/s/[slug]/history`)**: Monthly grouped archive with `All | Incidents | Maintenance | Notices` tabs and component filtering.
+- **CORS-Enabled Widget API (`/api/public/[slug]/widget`)**: Embed live status indicators on any external website or app.
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+  Visitor["Public Visitor / Custom Domain"] --> MW["Next.js Edge Middleware"]
+  MW --> Public["Public Status Page (/s/[slug])"]
+  Admin["Admin (/admin)"] --> Auth["Server Auth + Rate Limiter"]
+  Auth --> API["Admin REST APIs"]
+  Cron["Cloudflare Cron Trigger"] --> Monitors["/api/cron/monitors"]
+  Public --> Neon[("Neon PostgreSQL")]
+  API --> Neon
+  Monitors --> Neon
+  API --> R2[("Cloudflare R2 (Private)")]
+  Public --> Proxy["/api/assets/* (SigV4 Proxy)"] --> R2
+  API --> Resend["Resend Email + Webhooks"]
+  Monitors --> Resend
+```
+
+---
 
 ## Quick Start (Local)
 
-1. Fill in `.env` (already created from `.env.example`) with your **Neon**, **Resend**, and **Cloudflare R2 / S3** credentials.
-2. Push the Drizzle schema to Neon PostgreSQL:
+1. **Install dependencies**
+   ```bash
+   npm install
+   ```
+
+2. **Configure environment variables**
+   Copy `.env.example` to `.env` and fill in your credentials:
+   ```bash
+   cp .env.example .env
+   ```
+
+   | Variable | Required | Description |
+   | :--- | :---: | :--- |
+   | `DATABASE_URL` | Yes | Neon PostgreSQL pooled connection string |
+   | `AUTH_SECRET` | Yes | Random 64-char hex secret for signing session cookies |
+   | `NEXT_PUBLIC_APP_URL` | Yes | Public app URL (e.g. `http://localhost:3000` or your Cloudflare URL) |
+   | `RESEND_API_KEY` | Optional | Resend API key for subscriber & problem report emails |
+   | `RESEND_FROM_EMAIL` | Optional | Verified sender address in Resend |
+   | `S3_ENDPOINT` | Optional | Cloudflare R2 / S3 endpoint (`https://<account_id>.r2.cloudflarestorage.com`) |
+   | `S3_REGION` | Optional | `auto` for Cloudflare R2 |
+   | `S3_BUCKET` | Optional | R2 / S3 bucket name |
+   | `S3_ACCESS_KEY_ID` | Optional | R2 / S3 access key ID |
+   | `S3_SECRET_ACCESS_KEY` | Optional | R2 / S3 secret access key |
+   | `S3_PUBLIC_URL` | Optional | Leave blank to serve private R2 objects via `/api/assets/*` |
+   | `CRON_SECRET` | Optional | Bearer token to authorize `/api/cron/monitors` |
+
+3. **Push the schema to Neon**
    ```bash
    npm run db:push
    ```
-3. Run the development server:
+
+4. **Start the dev server & claim your Admin account**
    ```bash
    npm run dev
    ```
-4. Visit `http://localhost:3000/setup` to create your one-time Admin account.
+   Open `http://localhost:3000/setup` to create your single Admin account.
 
-## Deploy to Cloudflare Workers / Pages via GitHub
+---
 
-1. Push this repository to GitHub.
-2. In the **Cloudflare Dashboard** -> **Workers & Pages** -> **Create** -> **Import a repository** (select `status-page-app`).
-3. Configure build settings:
+## Deploy to Cloudflare Workers via GitHub
+
+1. Connect this repository in **Cloudflare Dashboard → Workers & Pages → Create → Import a repository**.
+2. Set the build & deploy commands:
    - **Build command**: `npx opennextjs-cloudflare build`
    - **Deploy command**: `npx opennextjs-cloudflare deploy`
-4. Add the environment variables from `.env.example` in **Settings -> Variables and Secrets** (`DATABASE_URL`, `AUTH_SECRET`, `NEXT_PUBLIC_APP_URL`, `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_PUBLIC_URL`).
-5. Run `npm run db:push` once against your production Neon database, then open `/setup` on your deployed URL to claim your Admin account.
+3. Add your environment variables under **Settings → Variables and Secrets**.
+4. *(Optional)* Trigger automated uptime checks every 5 minutes by calling:
+   ```bash
+   curl -X POST "https://your-app.workers.dev/api/cron/monitors" \
+     -H "Authorization: Bearer $CRON_SECRET"
+   ```
+
+---
+
+<div align="center">
+  <sub>Built with Next.js, Neon, Cloudflare Workers &amp; R2, and Resend · Design tokens inspired by Vercel Geist &amp; Cognix AI</sub>
+</div>

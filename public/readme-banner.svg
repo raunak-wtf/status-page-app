@@ -1,0 +1,86 @@
+<svg width="1200" height="420" viewBox="0 0 1200 420" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <radialGradient id="glow" cx="50%" cy="0%" r="75%">
+      <stop offset="0%" stop-color="#1CD86A" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="dither" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="1.5" cy="1.5" r="1" fill="#ffffff" fill-opacity="0.09"/>
+    </pattern>
+  </defs>
+
+  <rect width="1200" height="420" rx="20" fill="#000000"/>
+  <rect width="1200" height="420" rx="20" fill="url(#dither)"/>
+  <rect width="1200" height="420" rx="20" fill="url(#glow)"/>
+  <rect x="0.5" y="0.5" width="1199" height="419" rx="19.5" stroke="#1F1F1F"/>
+
+  <!-- Operational Pill -->
+  <rect x="468" y="64" width="264" height="34" rx="17" fill="#0B7A3F" fill-opacity="0.25" stroke="#1CD86A" stroke-opacity="0.4"/>
+  <circle cx="492" cy="81" r="5" fill="#1CD86A"/>
+  <text x="508" y="86" fill="#1CD86A" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="13" font-weight="600" letter-spacing="0.02em">ALL SYSTEMS OPERATIONAL</text>
+
+  <!-- Title -->
+  <text x="600" y="164" text-anchor="middle" fill="#FFFFFF" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="52" font-weight="600" letter-spacing="-0.03em">Open-Source Status Page</text>
+  <text x="600" y="206" text-anchor="middle" fill="#B9B9B5" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="18" font-weight="400">Self-hostable incident management, 90-day uptime bars &amp; automated monitors</text>
+
+  <!-- Mini Status Card Preview -->
+  <rect x="220" y="246" width="760" height="112" rx="14" fill="#0A0A0A" stroke="#1F1F1F"/>
+  <circle cx="250" cy="276" r="5" fill="#1CD86A"/>
+  <text x="266" y="281" fill="#FFFFFF" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="500">Global API &amp; Cloud Agents</text>
+  <text x="952" y="281" text-anchor="end" fill="#1CD86A" font-family="ui-monospace, SFMono-Regular, monospace" font-size="13" font-weight="600">99.99% uptime</text>
+
+  <!-- 90-day style green bars -->
+  <g transform="translate(245, 300)">
+    <rect x="0" y="0" width="9" height="32" rx="2.5" fill="#1CD86A"/>
+    <rect x="14" y="0" width="9" height="32" rx="2.5" fill="#1CD86A"/>
+    <rect x="28" y="0" width="9" height="32" rx="2.5" fill="#1CD86A"/>
+    <rect x="42" y="0" width="9" height="32" rx="2.5" fill="#1CD86A"/>
+    <rect x="56" y="0" width="9" height="32" rx="2.5" fill="#1CD86A"/>
+    <rect x="70" y="0" width="9" height="32" rx="2.5" fill="#1CD86A"/>
+    <rect x="84" y="0" width="9" height="32" rx="2.5" fill="#3B82F6"/>
+    <rect x="98" y="0" width="9" height="32" rx="2.5" fill="#3B82F6"/>
+    <rect x="112" y="0" width="9" height="32" rx="2.5" fill="#1CD86A"/>
+    <rect x="126" y="0" width="9" height="32" rx="2.5" fill="#1CD86A"/>
+    <rect x="140" y="0" width="9" height="32" rx="2.5" fill="#1CD86A"/>
+    <rect x="154" y="0" width="9" height="32" rx="2.5" fill="#1CD86A"/>
+    <rect x="168" y="0" width="9" height="32" rx="2.5" fill="#1CD86A"/>
+    <rect x="182" y="0" width="9" height="32" rx="2.5" fill="#1CD86A"/>
+    <rect x="196" y="0" width="9" height="32" rx="2.5" fill="#1CD86A"/>
+    <rect x="210" y="0" width="9" height="32" rx="2.5" fill="#1CD86A"/>
+    <rect x="224" y="0" width="9" height="32" rx="2.5" fill="#1CD86A"/>
+    <rect x="238" y="0" width="9" height="32" rx="2.5" fill="#1CD86A"/>
+    <rect x="252" y="0" width="9" height="32" rx="2.5" fill="#1CD86A"/>
+    <rect x="266" y="0" width="9" height="32" rx="2.5" fill="#1CD86A"/>
+    <rect x="280" y="0" width="9" height="32" rx="2.5" fill="#1CD86A"/>
+    <rect x="294" y="0" width="9" height="32" rx="2.5" fill="#1CD86A"/>
+    <rect x="308" y="0" width="9" height="32" rx="2.5" fill="#1CD86A"/>
+    <rect x="322" y="0" width="9" height="32" rx="2.5" fill="#1CD86A"/>
+    <rect x="336" y="0" width="9" height="32" rx="2.5" fill="#1CD86A"/>
+    <rect x="350" y="0" width="9" height="32" rx="2.5" fill="#1CD86A"/>
+    <rect x="364" y="0" width="9" height="32" rx="2.5" fill="#1CD86A"/>
+    <rect x="378" y="0" width="9" height="32" rx="2.5" fill="#1CD86A"/>
+    <rect x="392" y="0" width="9" height="32" rx="2.5" fill="#1CD86A"/>
+    <rect x="406" y="0" width="9" height="32" rx="2.5" fill="#1CD86A"/>
+    <rect x="420" y="0" width="9" height="32" rx="2.5" fill="#1CD86A"/>
+    <rect x="434" y="0" width="9" height="32" rx="2.5" fill="#1CD86A"/>
+    <rect x="448" y="0" width="9" height="32" rx="2.5" fill="#1CD86A"/>
+    <rect x="462" y="0" width="9" height="32" rx="2.5" fill="#1CD86A"/>
+    <rect x="476" y="0" width="9" height="32" rx="2.5" fill="#1CD86A"/>
+    <rect x="490" y="0" width="9" height="32" rx="2.5" fill="#1CD86A"/>
+    <rect x="504" y="0" width="9" height="32" rx="2.5" fill="#1CD86A"/>
+    <rect x="518" y="0" width="9" height="32" rx="2.5" fill="#1CD86A"/>
+    <rect x="532" y="0" width="9" height="32" rx="2.5" fill="#1CD86A"/>
+    <rect x="546" y="0" width="9" height="32" rx="2.5" fill="#1CD86A"/>
+    <rect x="560" y="0" width="9" height="32" rx="2.5" fill="#1CD86A"/>
+    <rect x="574" y="0" width="9" height="32" rx="2.5" fill="#1CD86A"/>
+    <rect x="588" y="0" width="9" height="32" rx="2.5" fill="#1CD86A"/>
+    <rect x="602" y="0" width="9" height="32" rx="2.5" fill="#1CD86A"/>
+    <rect x="616" y="0" width="9" height="32" rx="2.5" fill="#1CD86A"/>
+    <rect x="630" y="0" width="9" height="32" rx="2.5" fill="#1CD86A"/>
+    <rect x="644" y="0" width="9" height="32" rx="2.5" fill="#1CD86A"/>
+    <rect x="658" y="0" width="9" height="32" rx="2.5" fill="#1CD86A"/>
+    <rect x="672" y="0" width="9" height="32" rx="2.5" fill="#1CD86A"/>
+    <rect x="686" y="0" width="9" height="32" rx="2.5" fill="#1CD86A"/>
+    <rect x="700" y="0" width="9" height="32" rx="2.5" fill="#1CD86A"/>
+  </g>
+</svg>

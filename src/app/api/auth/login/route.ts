@@ -8,6 +8,12 @@ import {
   isSameOriginRequest,
   verifyPassword,
 } from "@/lib/auth";
+import {
+  checkLoginRateLimit,
+  clearLoginRateLimit,
+  getClientIp,
+  recordFailedLogin,
+} from "@/lib/rate-limit";
 
 const loginSchema = z.object({
   email: z.string().trim().email("Enter a valid email address"),
@@ -29,8 +35,28 @@ export async function POST(request: Request) {
       );
     }
 
-    const db = getDb();
     const emailLower = parsed.data.email.toLowerCase();
+    const ip = getClientIp(request);
+    const rateKey = `login:${ip}:${emailLower}`;
+
+    const rateCheck = await checkLoginRateLimit(rateKey);
+    if (!rateCheck.allowed) {
+      return NextResponse.json(
+        {
+          error: `Too many failed login attempts. Try again in ${Math.ceil(
+            (rateCheck.retryAfterSeconds ?? 60) / 60
+          )} minute(s).`,
+        },
+        {
+          status: 429,
+          headers: {
+            "Retry-After": String(rateCheck.retryAfterSeconds ?? 900),
+          },
+        }
+      );
+    }
+
+    const db = getDb();
     const rows = await db
       .select()
       .from(users)
@@ -39,6 +65,7 @@ export async function POST(request: Request) {
 
     const user = rows[0];
     if (!user) {
+      await recordFailedLogin(rateKey);
       return NextResponse.json(
         { error: "Invalid email or password" },
         { status: 401 }
@@ -47,14 +74,17 @@ export async function POST(request: Request) {
 
     const valid = await verifyPassword(parsed.data.password, user.passwordHash);
     if (!valid) {
+      await recordFailedLogin(rateKey);
       return NextResponse.json(
         { error: "Invalid email or password" },
         { status: 401 }
       );
     }
 
+    await clearLoginRateLimit(rateKey);
+
     await createSession(user.id, {
-      ipAddress: request.headers.get("cf-connecting-ip") ?? request.headers.get("x-forwarded-for"),
+      ipAddress: ip,
       userAgent: request.headers.get("user-agent"),
     });
 

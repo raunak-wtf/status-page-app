@@ -5,6 +5,7 @@ import type {
   IncidentComponent,
   IncidentTemplate,
   IncidentUpdate,
+  Monitor,
   ProblemReport,
   StatusPage,
   Subscriber,
@@ -31,6 +32,7 @@ export interface PageDetailPayload {
   subscribers: Subscriber[];
   problemReports: ProblemReport[];
   pageViews: PageViewStat[];
+  monitors: Monitor[];
 }
 
 export interface PageListItem extends StatusPage {

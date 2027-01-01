@@ -5,7 +5,10 @@ A clean, self-hostable open-source status page platform inspired by **incident.i
 ## Features
 
 - **Multi-Status-Page Admin Portal (`/admin`)**: Create, configure, and manage multiple independent status pages from one admin workspace.
-- **Strict Single-Admin Auth (`/setup` & `/login`)**: First-run setup creates the single administrator account in PostgreSQL and permanently locks public sign-up. Sessions are server-side (`sessions` table), HMAC-signed HTTP-only cookies, with WebCrypto PBKDF2-SHA256 password hashing.
+- **Strict Single-Admin Auth (`/setup` & `/login`)**: First-run setup creates the single administrator account in PostgreSQL and permanently locks public sign-up. Sessions are server-side (`sessions` table), HMAC-signed HTTP-only cookies, PBKDF2-SHA256 password hashing, plus Postgres-backed login rate limiting (`429` after 10 failed attempts / 15 min).
+- **Private Cloudflare R2 / S3 Proxy (`/api/assets/*`)**: Leave `S3_PUBLIC_URL` blank to keep your R2 bucket 100% private — uploaded logos and favicons are served through `/api/assets/*` using SigV4 signing with 1-year edge caching (no `r2.dev` or R2 CORS setup needed).
+- **Automated Uptime Monitors (`/api/cron/monitors`)**: Configure HTTP/HTTPS endpoint pings linked to components, auto-update component statuses, and optionally auto-create incidents on consecutive failures.
+- **Custom Domain Routing**: Attach a custom hostname (e.g. `status.yourdomain.com`) per status page in Settings -> Custom domain and route via Next.js middleware.
 - **Components & Groups**: Add/reorder components, group components, toggle public visibility and uptime display, configure historical display mode (`Coloured bars and uptime percentage`, `Coloured bars only`, `Nothing`), and uptime decimal places with a live preview.
 - **Incidents, Scheduled Maintenance & Notices**: Full lifecycle updates (`investigating` -> `identified` -> `monitoring` -> `resolved`, `scheduled` -> `in_progress` -> `completed`), automatic component status updates, and reusable templates.
 - **Public Status Pages (`/s/[slug]`)**:

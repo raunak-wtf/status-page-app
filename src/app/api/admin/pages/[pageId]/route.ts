@@ -9,6 +9,7 @@ import {
   incidents,
   incidentTemplates,
   incidentUpdates,
+  monitors,
   pageViews,
   problemReports,
   statusPages,
@@ -20,6 +21,7 @@ import { slugify } from "@/lib/utils";
 const updatePageSchema = z.object({
   name: z.string().trim().min(2).max(80).optional(),
   slug: z.string().trim().min(2).max(64).optional(),
+  customDomain: z.string().trim().max(253).nullable().optional(),
   description: z.string().max(500).optional(),
   isDefault: z.boolean().optional(),
   isPublished: z.boolean().optional(),
@@ -78,6 +80,7 @@ export async function GET(
     subs,
     reports,
     views,
+    pageMonitors,
   ] = await Promise.all([
     db
       .select()
@@ -115,6 +118,11 @@ export async function GET(
       .where(eq(pageViews.statusPageId, pageId))
       .orderBy(desc(pageViews.day))
       .limit(30),
+    db
+      .select()
+      .from(monitors)
+      .where(eq(monitors.statusPageId, pageId))
+      .orderBy(desc(monitors.createdAt)),
   ]);
 
   const allUpdates =
@@ -145,6 +153,7 @@ export async function GET(
     subscribers: subs,
     problemReports: reports,
     pageViews: views,
+    monitors: pageMonitors,
   });
 }
 
@@ -184,6 +193,15 @@ export async function PATCH(
         return NextResponse.json({ error: "Invalid slug" }, { status: 400 });
       }
       updateData.slug = cleaned;
+    }
+
+    if (parsed.data.customDomain !== undefined) {
+      const rawDomain = (parsed.data.customDomain || "")
+        .toLowerCase()
+        .replace(/^https?:\/\//, "")
+        .replace(/\/.*$/, "")
+        .trim();
+      updateData.customDomain = rawDomain || null;
     }
 
     if (parsed.data.isDefault) {

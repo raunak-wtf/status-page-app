@@ -8,6 +8,7 @@ import {
   incidents,
   incidentTemplates,
   incidentUpdates,
+  monitors,
   pageViews,
   problemReports,
   statusPages,
@@ -50,6 +51,7 @@ export default async function AdminPageDetail({
     subs,
     reports,
     views,
+    pageMonitors,
   ] = await Promise.all([
     db
       .select()
@@ -87,6 +89,11 @@ export default async function AdminPageDetail({
       .where(eq(pageViews.statusPageId, pageId))
       .orderBy(desc(pageViews.day))
       .limit(30),
+    db
+      .select()
+      .from(monitors)
+      .where(eq(monitors.statusPageId, pageId))
+      .orderBy(desc(monitors.createdAt)),
   ]);
 
   const allUpdates =
@@ -119,6 +126,7 @@ export default async function AdminPageDetail({
         subscribers: subs,
         problemReports: reports,
         pageViews: views,
+        monitors: pageMonitors,
       }}
       appUrl={getAppUrl()}
     />

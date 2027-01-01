@@ -6,7 +6,9 @@ import {
   Check,
   Code2,
   Copy,
+  Globe,
   Loader2,
+  Play,
   Plus,
   Trash2,
   Upload,
@@ -19,7 +21,9 @@ type SettingsSection =
   | "basic"
   | "branding"
   | "components"
+  | "custom_domain"
   | "customization"
+  | "monitors"
   | "page_views"
   | "subscriptions"
   | "templates"
@@ -29,7 +33,9 @@ const NAV_ITEMS: { id: SettingsSection; label: string }[] = [
   { id: "basic", label: "Basic settings" },
   { id: "branding", label: "Branding and theming" },
   { id: "components", label: "Components" },
+  { id: "custom_domain", label: "Custom domain" },
   { id: "customization", label: "Customization" },
+  { id: "monitors", label: "Uptime monitors" },
   { id: "page_views", label: "Page views" },
   { id: "subscriptions", label: "Subscriptions" },
   { id: "templates", label: "Templates and drafting" },
@@ -112,6 +118,20 @@ export function SettingsTab({
   );
   const [tplTitle, setTplTitle] = useState("");
   const [tplMessage, setTplMessage] = useState("");
+
+  // Custom domain state
+  const [customDomain, setCustomDomain] = useState(
+    data.page.customDomain || ""
+  );
+
+  // Monitors form state
+  const [monName, setMonName] = useState("");
+  const [monUrl, setMonUrl] = useState("");
+  const [monCompId, setMonCompId] = useState("");
+  const [monExpected, setMonExpected] = useState(200);
+  const [monAutoComp, setMonAutoComp] = useState(true);
+  const [monAutoInc, setMonAutoInc] = useState(false);
+  const [runningMonitorId, setRunningMonitorId] = useState<string | null>(null);
 
   const [copiedWidget, setCopiedWidget] = useState(false);
 
@@ -234,6 +254,60 @@ export function SettingsTab({
     await onRefresh();
   }
 
+  async function createMonitor(e: React.FormEvent) {
+    e.preventDefault();
+    if (!monName.trim() || !monUrl.trim()) return;
+    setSaving(true);
+    try {
+      const res = await fetch(`/api/admin/pages/${data.page.id}/monitors`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: monName.trim(),
+          url: monUrl.trim(),
+          componentId: monCompId || null,
+          expectedStatus: Number(monExpected) || 200,
+          autoUpdateComponent: monAutoComp,
+          autoCreateIncident: monAutoInc,
+        }),
+      });
+      if (!res.ok) {
+        const d = await res.json();
+        alert(d.error || "Failed to add monitor");
+        return;
+      }
+      setMonName("");
+      setMonUrl("");
+      setMonCompId("");
+      await onRefresh();
+      showSaved("Monitor created & checked");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function runMonitorNow(id: string) {
+    setRunningMonitorId(id);
+    try {
+      await fetch(`/api/admin/pages/${data.page.id}/monitors`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, action: "run" }),
+      });
+      await onRefresh();
+      showSaved("Check completed");
+    } finally {
+      setRunningMonitorId(null);
+    }
+  }
+
+  async function deleteMonitor(id: string) {
+    await fetch(`/api/admin/pages/${data.page.id}/monitors?id=${id}`, {
+      method: "DELETE",
+    });
+    await onRefresh();
+  }
+
   const widgetEndpoint = `${appUrl}/api/public/${data.page.slug}/widget`;
   const widgetSnippet = `<script>
 fetch("${widgetEndpoint}")
@@ -286,6 +360,228 @@ fetch("${widgetEndpoint}")
             onRefresh={onRefresh}
             onSavePagePatch={savePagePatch}
           />
+        )}
+
+        {section === "custom_domain" && (
+          <div className="space-y-6">
+            <div>
+              <h2 className="text-lg font-semibold text-zinc-900">
+                Custom domain
+              </h2>
+              <p className="mt-1 text-sm text-zinc-500">
+                Serve this status page on your own subdomain (e.g.{" "}
+                <code>status.yourdomain.com</code>) via Cloudflare Custom Domains.
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-zinc-200 bg-white p-6 space-y-4">
+              <div>
+                <label className="block text-xs font-medium text-zinc-700 mb-1">
+                  Hostname
+                </label>
+                <div className="flex items-center gap-2">
+                  <Globe className="h-4 w-4 text-zinc-400" />
+                  <input
+                    type="text"
+                    value={customDomain}
+                    onChange={(e) => setCustomDomain(e.target.value)}
+                    placeholder="status.yourdomain.com"
+                    className="flex-1 rounded-lg border border-zinc-300 px-3 py-2 text-sm"
+                  />
+                </div>
+                <p className="mt-1.5 text-xs text-zinc-500">
+                  Add this hostname under Cloudflare Workers &amp; Pages &rarr;
+                  Settings &rarr; Domains &amp; Routes, then save it here.
+                  Incoming requests to that host automatically route to this
+                  status page.
+                </p>
+              </div>
+              <div className="flex justify-end">
+                <button
+                  disabled={saving}
+                  onClick={() =>
+                    savePagePatch({ customDomain: customDomain.trim() || null })
+                  }
+                  className="rounded-lg bg-zinc-900 px-4 py-2 text-xs font-medium text-white hover:bg-zinc-800 cursor-pointer"
+                >
+                  Save custom domain
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {section === "monitors" && (
+          <div className="space-y-6">
+            <div>
+              <h2 className="text-lg font-semibold text-zinc-900">
+                Uptime monitors ({data.monitors.length})
+              </h2>
+              <p className="mt-1 text-sm text-zinc-500">
+                Automatically ping HTTP/HTTPS endpoints, update component status,
+                and optionally open incidents on consecutive failures.
+              </p>
+            </div>
+
+            <form
+              onSubmit={createMonitor}
+              className="rounded-xl border border-zinc-200 bg-white p-5 space-y-3"
+            >
+              <div className="grid gap-3 sm:grid-cols-2">
+                <input
+                  type="text"
+                  required
+                  value={monName}
+                  onChange={(e) => setMonName(e.target.value)}
+                  placeholder="Monitor name (e.g. Public API Health)"
+                  className="rounded-lg border border-zinc-300 px-3 py-2 text-xs"
+                />
+                <input
+                  type="url"
+                  required
+                  value={monUrl}
+                  onChange={(e) => setMonUrl(e.target.value)}
+                  placeholder="https://api.example.com/health"
+                  className="rounded-lg border border-zinc-300 px-3 py-2 text-xs"
+                />
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <select
+                  value={monCompId}
+                  onChange={(e) => setMonCompId(e.target.value)}
+                  className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs"
+                >
+                  <option value="">Link to component (optional)</option>
+                  {data.components.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="number"
+                  min={100}
+                  max={599}
+                  value={monExpected}
+                  onChange={(e) => setMonExpected(Number(e.target.value))}
+                  placeholder="Expected HTTP status (200)"
+                  className="rounded-lg border border-zinc-300 px-3 py-2 text-xs"
+                />
+              </div>
+              <div className="flex flex-wrap gap-5 pt-1">
+                <label className="flex items-center gap-2 text-xs text-zinc-700">
+                  <input
+                    type="checkbox"
+                    checked={monAutoComp}
+                    onChange={(e) => setMonAutoComp(e.target.checked)}
+                  />
+                  Auto-update linked component status
+                </label>
+                <label className="flex items-center gap-2 text-xs text-zinc-700">
+                  <input
+                    type="checkbox"
+                    checked={monAutoInc}
+                    onChange={(e) => setMonAutoInc(e.target.checked)}
+                  />
+                  Auto-create incident after 2 consecutive failures
+                </label>
+              </div>
+              <div className="flex justify-end">
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-3.5 py-2 text-xs font-medium text-white hover:bg-zinc-800 cursor-pointer"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Add &amp; test monitor
+                </button>
+              </div>
+            </form>
+
+            <div className="divide-y divide-zinc-100 rounded-xl border border-zinc-200 bg-white">
+              {data.monitors.length === 0 ? (
+                <div className="p-6 text-center text-xs text-zinc-500">
+                  No uptime monitors configured yet.
+                </div>
+              ) : (
+                data.monitors.map((mon) => (
+                  <div
+                    key={mon.id}
+                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`h-2.5 w-2.5 rounded-full ${
+                            mon.lastStatus === "up"
+                              ? "bg-emerald-500"
+                              : mon.lastStatus === "down"
+                              ? "bg-red-500"
+                              : mon.lastStatus === "degraded"
+                              ? "bg-amber-500"
+                              : "bg-zinc-300"
+                          }`}
+                        />
+                        <span className="text-sm font-medium text-zinc-900">
+                          {mon.name}
+                        </span>
+                        {mon.lastLatencyMs != null && (
+                          <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-mono text-zinc-600">
+                            {mon.lastLatencyMs} ms
+                          </span>
+                        )}
+                        {mon.lastStatusCode != null && (
+                          <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-mono text-zinc-600">
+                            HTTP {mon.lastStatusCode}
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-0.5 truncate text-xs text-zinc-500">
+                        {mon.url}
+                        {mon.lastError ? ` · ${mon.lastError}` : ""}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={runningMonitorId === mon.id}
+                        onClick={() => runMonitorNow(mon.id)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 cursor-pointer"
+                      >
+                        {runningMonitorId === mon.id ? (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        ) : (
+                          <Play className="h-3 w-3" />
+                        )}
+                        Run now
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => deleteMonitor(mon.id)}
+                        className="rounded p-1.5 text-zinc-400 hover:text-red-600 cursor-pointer"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 space-y-2">
+              <h3 className="text-xs font-semibold text-zinc-800">
+                Automated Cron Endpoint
+              </h3>
+              <p className="text-xs text-zinc-600">
+                Trigger all active monitors every 1–5 minutes using a Cloudflare
+                Cron Trigger or external cron service:
+              </p>
+              <pre className="rounded-lg bg-zinc-950 p-3 text-[11px] text-emerald-300 overflow-x-auto">
+{`curl -X POST "${appUrl}/api/cron/monitors" \\
+  -H "Authorization: Bearer $CRON_SECRET"`}
+              </pre>
+            </div>
+          </div>
         )}
 
         {section === "basic" && (

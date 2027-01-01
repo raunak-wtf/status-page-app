@@ -37,6 +37,7 @@ export const sessions = pgTable(
 export const statusPages = pgTable("status_pages", {
   id: text("id").primaryKey(),
   slug: text("slug").notNull().unique(),
+  customDomain: text("custom_domain").unique(),
   name: text("name").notNull(),
   description: text("description").notNull().default(""),
   isDefault: boolean("is_default").notNull().default(false),
@@ -264,6 +265,59 @@ export const pageViews = pgTable(
   ]
 );
 
+export const monitors = pgTable(
+  "monitors",
+  {
+    id: text("id").primaryKey(),
+    statusPageId: text("status_page_id")
+      .notNull()
+      .references(() => statusPages.id, { onDelete: "cascade" }),
+    componentId: text("component_id").references(() => components.id, {
+      onDelete: "set null",
+    }),
+    name: text("name").notNull(),
+    url: text("url").notNull(),
+    method: text("method").notNull().default("GET"),
+    expectedStatus: integer("expected_status").notNull().default(200),
+    timeoutMs: integer("timeout_ms").notNull().default(10000),
+    isActive: boolean("is_active").notNull().default(true),
+    lastStatus: text("last_status").notNull().default("pending"), // pending | up | degraded | down
+    lastLatencyMs: integer("last_latency_ms"),
+    lastStatusCode: integer("last_status_code"),
+    lastError: text("last_error"),
+    lastCheckedAt: timestamp("last_checked_at", { withTimezone: true }),
+    consecutiveFailures: integer("consecutive_failures").notNull().default(0),
+    autoUpdateComponent: boolean("auto_update_component").notNull().default(true),
+    autoCreateIncident: boolean("auto_create_incident").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("monitors_page_idx").on(table.statusPageId)]
+);
+
+export const monitorChecks = pgTable(
+  "monitor_checks",
+  {
+    id: text("id").primaryKey(),
+    monitorId: text("monitor_id")
+      .notNull()
+      .references(() => monitors.id, { onDelete: "cascade" }),
+    ok: boolean("ok").notNull(),
+    statusCode: integer("status_code"),
+    latencyMs: integer("latency_ms").notNull(),
+    error: text("error"),
+    checkedAt: timestamp("checked_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("monitor_checks_monitor_idx").on(table.monitorId)]
+);
+
+export const authRateLimits = pgTable("auth_rate_limits", {
+  key: text("key").primaryKey(),
+  attempts: integer("attempts").notNull().default(0),
+  windowStart: timestamp("window_start", { withTimezone: true }).notNull().defaultNow(),
+  blockedUntil: timestamp("blocked_until", { withTimezone: true }),
+});
+
 export type User = typeof users.$inferSelect;
 export type StatusPage = typeof statusPages.$inferSelect;
 export type ComponentGroup = typeof componentGroups.$inferSelect;
@@ -274,3 +328,5 @@ export type IncidentComponent = typeof incidentComponents.$inferSelect;
 export type IncidentTemplate = typeof incidentTemplates.$inferSelect;
 export type Subscriber = typeof subscribers.$inferSelect;
 export type ProblemReport = typeof problemReports.$inferSelect;
+export type Monitor = typeof monitors.$inferSelect;
+export type MonitorCheck = typeof monitorChecks.$inferSelect;

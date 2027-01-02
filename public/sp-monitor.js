@@ -259,7 +259,15 @@
       } catch (e) {
         request = null;
       }
-      var result = original.apply(context, arguments);
+      var result;
+      // A fetch polyfill built on Node's http must not have its request counted twice.
+      var current = request && state;
+      if (current) current.inFetch += 1;
+      try {
+        result = original.apply(context, arguments);
+      } finally {
+        if (current) current.inFetch -= 1;
+      }
       if (!request) return result;
       return result.then(
         function (response) {
@@ -352,7 +360,93 @@
     }
   }
 
+  /** The URL a ClientRequest is sending to. */
+  function clientUrl(req) {
+    var path = String(req.path);
+    if (/^https?:\/\//i.test(path)) return absoluteUrl(path); // sent through a proxy
+    var host = req.getHeader("host");
+    if (!host) host = String(req.host).indexOf(":") < 0 ? req.host : "[" + req.host + "]";
+    return absoluteUrl(req.protocol + "//" + host + (path.charAt(0) === "/" ? path : "/" + path));
+  }
+
+  /**
+   * Watches a request through its emit method. Adding listeners instead would change
+   * behavior: unread responses would stall and unhandled errors would be swallowed.
+   */
+  function observeRequest(req) {
+    var url = clientUrl(req);
+    if (isOwn(url)) return;
+    var done = false;
+    var cancelled = false;
+    var timedOut = false;
+    var emit = req.emit;
+    var destroy = req.destroy;
+
+    function record(status, error) {
+      if (done) return;
+      done = true;
+      recordRequest(req.method, url, status, error);
+    }
+
+    var observe = safe(function (name, value) {
+      if (name === "response" || name === "connect") record(value.statusCode);
+      else if (name === "upgrade") record(101);
+      else if (name === "timeout") timedOut = true;
+      else if (name === "error") {
+        var timeout =
+          timedOut || (value && (value.name === "TimeoutError" || (value.cause && value.cause.name === "TimeoutError")));
+        if (timeout || !(cancelled || (value && value.name === "AbortError"))) record(0, value);
+        else done = true;
+      } else if (name === "close" && timedOut) record(0, true);
+    });
+
+    req.emit = function (name, value) {
+      observe(name, value);
+      return emit.apply(this, arguments);
+    };
+    // abort() and an AbortSignal both end up here.
+    req.destroy = function () {
+      cancelled = true;
+      return destroy.apply(this, arguments);
+    };
+  }
+
+  /** Covers Node's http and https modules. Built-in fetch does not go through them. */
+  function patchHttp() {
+    var load = root.process.getBuiltinModule || (typeof require === "function" ? require : null);
+    if (!load) return;
+    var owner = state;
+    var sync = function () {
+      load("node:module").syncBuiltinESMExports(); // for `import { get } from "node:http"`
+    };
+
+    function patch(target, name) {
+      var original = target[name];
+      var wrapped = function () {
+        var req = original.apply(this, arguments);
+        if (state === owner && !owner.inFetch) safe(observeRequest)(req);
+        return req;
+      };
+      Object.getOwnPropertySymbols(original).forEach(function (symbol) {
+        wrapped[symbol] = original[symbol]; // such as util.promisify.custom
+      });
+      target[name] = wrapped;
+      owner.undo.push(function () {
+        if (target[name] === wrapped) target[name] = original;
+        sync();
+      });
+    }
+
+    ["node:http", "node:https"].forEach(function (id) {
+      var target = load(id);
+      patch(target, "request");
+      patch(target, "get");
+    });
+    sync();
+  }
+
   function watchNode() {
+    safe(patchHttp)();
     var process = root.process;
     // The monitor event only observes: Node still crashes, or calls your handler, as before.
     var onException = safe(function (error) {
@@ -385,6 +479,7 @@
         include4xx: !!options.include4xx,
         beforeSend: options.beforeSend,
         inHook: false,
+        inFetch: 0,
         fetch: root.fetch,
         queue: [],
         total: 0,

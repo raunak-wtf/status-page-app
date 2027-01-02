@@ -94,7 +94,7 @@ monitor.init({ key: process.env.SPM_KEY, endpoint: "https://status.example.com/a
 monitor.captureError(new Error("payment failed"));
 ```
 
-The client records uncaught errors, unhandled rejections, and `fetch` (and in browsers `XMLHttpRequest`) calls that fail on the network or return 500 or higher. It counts all requests it sees so the tab can show a failure rate. It does not capture requests made with Node's `http` module.
+The client records uncaught errors, unhandled rejections, and `fetch` (and in browsers `XMLHttpRequest`) calls that fail on the network or return 500 or higher. It counts all requests it sees so the tab can show a failure rate. In Node it also records requests made with the `http` and `https` modules, including libraries built on them. Call `init` before other code: a copy taken earlier, such as `const { get } = require("http")`, is not watched (`import { get } from "node:http"` is). Requests your app cancels are skipped unless they timed out.
 
 To remove data before it leaves the browser or server, pass `beforeSend` to `init`. Change the event and return it, or return `null` to drop it. In the browser, load the script without `data-key` and call `init` yourself:
 

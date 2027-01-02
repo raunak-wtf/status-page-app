@@ -262,3 +262,156 @@ test("Node still crashes on uncaught errors and the crash is reported", async ()
     ]
   );
 });
+
+/** Runs a script in a fresh Node process against a local server that also collects reports. */
+async function nodeRun(script: string, { init = true, module = false } = {}) {
+  const bodies: any[] = [];
+  const server = createServer((req, res) => {
+    if (req.url === "/api/ingest") {
+      let body = "";
+      req.on("data", (chunk) => (body += chunk));
+      req.on("end", () => {
+        bodies.push(JSON.parse(body));
+        res.end("{}");
+      });
+      return;
+    }
+    if (req.url!.startsWith("/slow")) return; // never answers
+    res.statusCode = req.url!.startsWith("/broken") ? 500 : 200;
+    res.end("x".repeat(req.url!.startsWith("/big") ? 1_000_000 : 2));
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as { port: number };
+  const base = `http://127.0.0.1:${port}`;
+  const setup = [
+    module ? `import { createRequire } from "node:module"; const require = createRequire(${JSON.stringify(path)});` : "",
+    module ? `import { get, request } from "node:http";` : `const http = require("node:http");`,
+    `const monitor = require(${JSON.stringify(path)});`,
+    `const base = ${JSON.stringify(base)};`,
+    init ? `monitor.init({ key: "spm_test", endpoint: base + "/api/ingest" });` : "",
+    `const done = (req) => new Promise((resolve) => req.on("error", () => {}).on("close", resolve));`,
+    `const read = (res) => res.resume();`,
+  ].join("\n");
+
+  let out = "";
+  const args = [...(module ? ["--input-type=module"] : []), "-e", `${setup}\n${script}`];
+  const child = spawn(process.execPath, args, { stdio: ["ignore", "pipe", "pipe"], timeout: 20000 });
+  child.stdout.on("data", (chunk) => (out += chunk));
+  child.stderr.on("data", (chunk) => (out += chunk));
+  const code = await new Promise((resolve) => child.on("close", resolve));
+  server.closeAllConnections();
+  server.close();
+  const events = bodies.flatMap((b) => b.events);
+  const total = bodies.reduce((n, b) => n + b.requests.total, 0);
+  return { code, out, events, total, base };
+}
+
+test("Node http and https failures are reported and successes counted", async () => {
+  const { code, out, events, total, base } = await nodeRun(`
+    const https = require("node:https");
+    (async () => {
+      await done(http.get(base + "/ok", read));
+      await done(http.get(new URL(base + "/broken?token=abc"), read));
+      const { hostname, port } = new URL(base);
+      await done(http.request({ hostname, port, path: "/broken/post", method: "POST", auth: "u:p" }, read).end());
+      await done(http.get("http://127.0.0.1:1/refused", read));
+      await done(https.request("https://127.0.0.1:1/secure").end());
+      await done(http.get(base + "/slow", { timeout: 100 }).on("timeout", function () { this.destroy(); }));
+      await done(http.get(base + "/slow", { signal: AbortSignal.timeout(100) }, read));
+      await monitor.flush();
+    })();
+  `);
+  assert.equal(code, 0, out);
+  assert.equal(total, 7);
+  assert.deepEqual(
+    events.map((e) => [e.method, e.url, e.statusCode, e.count]),
+    [
+      ["GET", `${base}/broken`, 500, 1],
+      ["POST", `${base}/broken/post`, 500, 1],
+      ["GET", "http://127.0.0.1:1/refused", undefined, 1],
+      ["GET", "https://127.0.0.1:1/secure", undefined, 1],
+      ["GET", `${base}/slow`, undefined, 2],
+    ]
+  );
+});
+
+test("Node ESM named imports are watched and close() restores them", async () => {
+  const { code, out, events, total } = await nodeRun(
+    `
+    await done(get(base + "/broken", read));
+    await done(request(base + "/broken", read).end());
+    await monitor.flush();
+    const wrapped = get;
+    monitor.close();
+    const http = require("node:http");
+    console.log(wrapped !== get, get === http.get, request === http.request);
+    monitor.init({ key: "spm_test", endpoint: base + "/api/ingest" });
+    await done(wrapped(base + "/broken", read)); // a stale copy reports nothing
+    await monitor.flush();
+  `,
+    { module: true }
+  );
+  assert.equal(code, 0, out);
+  assert.equal(out.trim(), "true true true");
+  assert.equal(total, 2);
+  assert.equal(events[0].count, 2);
+});
+
+test("Node requests the app cancels are not reported", async () => {
+  const { code, out, events, total } = await nodeRun(`
+    (async () => {
+      const a = http.get(base + "/slow"); a.destroy(); await done(a);
+      const b = http.get(base + "/slow"); setTimeout(() => b.destroy(new Error("enough")), 50); await done(b);
+      const c = http.get(base + "/slow"); setTimeout(() => c.abort(), 50); await done(c);
+      const stop = new AbortController();
+      const d = http.get(base + "/slow", { signal: stop.signal }); setTimeout(() => stop.abort(), 50); await done(d);
+      await done(http.get(base + "/slow", { signal: AbortSignal.abort() }));
+      await monitor.flush();
+    })();
+  `);
+  assert.equal(code, 0, out);
+  assert.deepEqual(events, []);
+  assert.equal(total, 0);
+});
+
+test("watching Node requests leaves the host's behavior unchanged", async () => {
+  const script = `
+    // Without a response listener Node discards the body, so the request still closes.
+    http.get(base + "/big").on("close", () => {
+      console.log("unread response closed");
+      try { http.get("ftp://nowhere"); } catch (e) { console.log(e.code); }
+      http.get("http://127.0.0.1:1/unhandled");
+    });
+  `;
+  const plain = await nodeRun(script, { init: false });
+  const watched = await nodeRun(script);
+  for (const run of [plain, watched]) {
+    assert.equal(run.code, 1, run.out);
+    assert.match(run.out, /unread response closed\r?\nERR_INVALID_PROTOCOL/);
+    assert.match(run.out, /ECONNREFUSED/);
+  }
+  assert.deepEqual(
+    watched.events.map((e) => [e.type, e.level]),
+    [
+      ["request", "error"],
+      ["error", "fatal"],
+    ]
+  );
+});
+
+test("a fetch polyfill built on Node http is not counted twice", async () => {
+  const { code, out, events, total } = await nodeRun(
+    `
+    globalThis.fetch = (url, options = {}) => new Promise((resolve, reject) => {
+      const req = http.request(url, options, (res) => { res.resume(); res.on("end", () => resolve({ status: res.statusCode })); });
+      req.on("error", reject).end(options.body);
+    });
+    monitor.init({ key: "spm_test", endpoint: base + "/api/ingest" });
+    fetch(base + "/broken").then(() => monitor.flush());
+  `,
+    { init: false }
+  );
+  assert.equal(code, 0, out);
+  assert.equal(total, 1);
+  assert.deepEqual(events.map((e) => e.count), [1]);
+});

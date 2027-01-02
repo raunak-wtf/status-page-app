@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { subscribers } from "@/db/schema";
 import { sendIncidentNotificationEmail } from "./email";
+import { postToIntegrations } from "./integration-delivery";
 import { getAppUrl } from "./utils";
 
 export async function dispatchIncidentNotifications(params: {
@@ -16,6 +17,18 @@ export async function dispatchIncidentNotifications(params: {
   affectedComponentIds: string[];
   affectedComponentNames: string[];
 }): Promise<{ emailsSent: number; webhooksSent: number }> {
+  // Integrations post page-wide, regardless of subscriber component filters.
+  // postToIntegrations never rejects.
+  const integrationsDone = postToIntegrations(params.statusPageId, {
+    pageName: params.pageName,
+    type: params.incidentType,
+    title: params.incidentTitle,
+    status: params.status,
+    message: params.message,
+    componentNames: params.affectedComponentNames,
+    url: `${getAppUrl()}/s/${params.pageSlug}/incidents/${params.incidentId}`,
+  });
+
   const db = getDb();
   const activeSubscribers = await db
     .select()
@@ -82,6 +95,8 @@ export async function dispatchIncidentNotifications(params: {
       }
     })
   );
+
+  await integrationsDone;
 
   return { emailsSent, webhooksSent };
 }

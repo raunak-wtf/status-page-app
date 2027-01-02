@@ -311,6 +311,30 @@ export const monitorChecks = pgTable(
   (table) => [index("monitor_checks_monitor_idx").on(table.monitorId)]
 );
 
+export const pageIntegrations = pgTable(
+  "page_integrations",
+  {
+    id: text("id").primaryKey(),
+    statusPageId: text("status_page_id")
+      .notNull()
+      .references(() => statusPages.id, { onDelete: "cascade" }),
+    provider: text("provider").notNull(), // telegram | slack
+    config: text("config").notNull(), // AES-GCM ciphertext, see lib/secret-box.ts
+    hint: text("hint").notNull().default(""),
+    enabled: boolean("enabled").notNull().default(true),
+    lastError: text("last_error"),
+    lastSentAt: timestamp("last_sent_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("page_integrations_page_provider_idx").on(
+      table.statusPageId,
+      table.provider
+    ),
+  ]
+);
+
 export const authRateLimits = pgTable("auth_rate_limits", {
   key: text("key").primaryKey(),
   attempts: integer("attempts").notNull().default(0),
@@ -329,4 +353,5 @@ export type IncidentTemplate = typeof incidentTemplates.$inferSelect;
 export type Subscriber = typeof subscribers.$inferSelect;
 export type ProblemReport = typeof problemReports.$inferSelect;
 export type Monitor = typeof monitors.$inferSelect;
+export type PageIntegration = typeof pageIntegrations.$inferSelect;
 export type MonitorCheck = typeof monitorChecks.$inferSelect;

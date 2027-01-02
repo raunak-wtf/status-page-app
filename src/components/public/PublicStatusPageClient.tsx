@@ -23,10 +23,11 @@ import {
   COMPONENT_STATUS_META,
   type ComponentStatus,
 } from "@/lib/status-types";
-import type { UptimeDayEntry } from "@/lib/uptime";
-import { formatDateTime, formatShortDate } from "@/lib/utils";
+import { STATUS_LEVELS, toStatusDays } from "@/lib/status-bar-days";
+import { formatDateTime } from "@/lib/utils";
 import { SubscribeModal } from "./SubscribeModal";
 import { ReportProblemModal } from "./ReportProblemModal";
+import { StatusBars } from "./status-bars";
 
 function StatusIcon({
   status,
@@ -54,102 +55,54 @@ function ComponentRow({
   comp,
   displayMode,
   isDark,
+  decimalPlaces,
+  endsToday,
 }: {
   comp: PublicComponentWithUptime;
   displayMode: string;
   isDark: boolean;
+  decimalPlaces: number;
+  endsToday: boolean;
 }) {
-  const [hoveredDay, setHoveredDay] = useState<UptimeDayEntry | null>(null);
+  const meta = COMPONENT_STATUS_META[comp.status];
+  const info = comp.description && (
+    <span
+      title={comp.description}
+      className={`shrink-0 ${isDark ? "text-zinc-500" : "text-zinc-400"}`}
+    >
+      <Info className="h-3.5 w-3.5" />
+    </span>
+  );
+
+  if (displayMode !== "none" && comp.showUptime) {
+    return (
+      <div className="px-5 py-4">
+        <StatusBars
+          days={toStatusDays(comp.uptime.days)}
+          label={comp.name}
+          labelExtra={info}
+          current={STATUS_LEVELS[comp.status]}
+          currentLabel={meta.label}
+          isDark={isDark}
+          showPercentage={displayMode === "bars_and_percentage"}
+          decimalPlaces={decimalPlaces}
+          endsToday={endsToday}
+        />
+      </div>
+    );
+  }
 
   return (
-    <div className="px-5 py-4 relative">
-      <div className="flex items-center justify-between gap-4">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <StatusIcon status={comp.status} className="h-4 w-4 shrink-0" />
-          <span className="text-sm font-medium truncate">{comp.name}</span>
-          {comp.description && (
-            <span
-              title={comp.description}
-              className={isDark ? "text-zinc-500" : "text-zinc-400"}
-            >
-              <Info className="h-3.5 w-3.5" />
-            </span>
-          )}
-        </div>
-
-        <div className="flex items-center gap-3 shrink-0">
-          {comp.status !== "operational" && (
-            <span
-              className={`text-xs font-medium ${
-                COMPONENT_STATUS_META[comp.status].textClass
-              }`}
-            >
-              {COMPONENT_STATUS_META[comp.status].shortLabel}
-            </span>
-          )}
-          {displayMode === "bars_and_percentage" && comp.showUptime && (
-            <span
-              className={`text-xs tabular-nums ${
-                isDark ? "text-zinc-400" : "text-zinc-500"
-              }`}
-            >
-              {comp.uptime.formattedUptime}% uptime
-            </span>
-          )}
-        </div>
+    <div className="px-5 py-4 flex items-center justify-between gap-4">
+      <div className="flex items-center gap-2.5 min-w-0">
+        <StatusIcon status={comp.status} className="h-4 w-4 shrink-0" />
+        <span className="text-sm font-medium truncate">{comp.name}</span>
+        {info}
       </div>
-
-      {displayMode !== "none" && comp.showUptime && (
-        <div
-          className="mt-2.5 relative"
-          onMouseLeave={() => setHoveredDay(null)}
-        >
-          <div className="flex items-center gap-[2px] h-6">
-            {comp.uptime.days.map((d) => {
-              const barColor =
-                COMPONENT_STATUS_META[d.status]?.barClass || "bg-emerald-500";
-              return (
-                <div
-                  key={d.day}
-                  onMouseEnter={() => setHoveredDay(d)}
-                  className={`h-full flex-1 rounded-[2px] transition-all duration-150 cursor-pointer hover:scale-y-115 ${barColor} ${
-                    hoveredDay && hoveredDay.day !== d.day
-                      ? "opacity-55"
-                      : "opacity-100"
-                  }`}
-                />
-              );
-            })}
-          </div>
-
-          {hoveredDay && (
-            <div
-              className={`mt-2 rounded-lg border px-3 py-2 text-xs shadow-lg ${
-                isDark
-                  ? "border-zinc-700 bg-zinc-900 text-zinc-200"
-                  : "border-zinc-200 bg-white text-zinc-800"
-              }`}
-            >
-              <div className="flex items-center justify-between gap-4">
-                <span className="font-semibold">
-                  {formatShortDate(hoveredDay.day + "T00:00:00Z")}
-                </span>
-                <span className={COMPONENT_STATUS_META[hoveredDay.status].textClass}>
-                  {hoveredDay.incidents.length === 0
-                    ? "No incidents"
-                    : COMPONENT_STATUS_META[hoveredDay.status].label}
-                </span>
-              </div>
-              {hoveredDay.incidents.length > 0 && (
-                <ul className="mt-1 space-y-0.5 text-[11px] opacity-85">
-                  {hoveredDay.incidents.map((inc) => (
-                    <li key={inc.id}>• {inc.title}</li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          )}
-        </div>
+      {comp.status !== "operational" && (
+        <span className={`shrink-0 text-xs font-medium ${meta.textClass}`}>
+          {meta.shortLabel}
+        </span>
       )}
     </div>
   );
@@ -444,6 +397,8 @@ export function PublicStatusPageClient({
                 comp={comp}
                 displayMode={page.historyDisplayMode}
                 isDark={isDark}
+                decimalPlaces={page.uptimeDecimalPlaces}
+                endsToday={windowOffset === 0}
               />
             ))}
 
@@ -484,6 +439,8 @@ export function PublicStatusPageClient({
                           comp={comp}
                           displayMode={page.historyDisplayMode}
                           isDark={isDark}
+                          decimalPlaces={page.uptimeDecimalPlaces}
+                          endsToday={windowOffset === 0}
                         />
                       ))}
                     </div>

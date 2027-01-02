@@ -1,0 +1,46 @@
+/* Theme tokens are scoped here: the app has no shadcn tokens and no .dark class. */
+.obsidian-status-bars {
+  --obsidian-status-up: #1cd86a;
+  --obsidian-status-degraded: oklch(0.8 0.15 78);
+  --obsidian-status-down: oklch(0.63 0.21 25);
+  --obsidian-status-maintenance: #3b82f6;
+  --obsidian-status-foreground: #18181b;
+  --obsidian-status-muted: #71717a;
+  --obsidian-status-popover: #ffffff;
+  --obsidian-status-border: #e4e4e7;
+  --obsidian-status-ring: #71717a;
+  color: var(--obsidian-status-foreground);
+}
+
+.obsidian-status-bars[data-theme="dark"] {
+  --obsidian-status-degraded: oklch(0.82 0.14 80);
+  --obsidian-status-down: oklch(0.66 0.2 25);
+  --obsidian-status-foreground: #fafafa;
+  --obsidian-status-muted: #a1a1aa;
+  --obsidian-status-popover: #18181b;
+  --obsidian-status-border: #27272a;
+  --obsidian-status-ring: #a1a1aa;
+}
+
+.obsidian-status-bars__ping {
+  animation: obsidian-status-ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+@keyframes obsidian-status-ping {
+  0% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+
+  75%,
+  100% {
+    opacity: 0;
+    transform: scale(2.2);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .obsidian-status-bars__ping {
+    animation: none;
+  }
+}

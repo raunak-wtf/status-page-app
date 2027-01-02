@@ -14,6 +14,7 @@ import {
   Upload,
 } from "lucide-react";
 import type { IncidentTemplate } from "@/db/schema";
+import type { ConfirmDialogOptions } from "@/components/ui/ConfirmDialog";
 import type { PageDetailPayload } from "./types";
 import { ComponentsSettingsSection } from "./ComponentsSettingsSection";
 
@@ -47,16 +48,19 @@ export function SettingsTab({
   appUrl,
   onRefresh,
   onUseTemplate,
+  onConfirm,
+  onNotify,
 }: {
   data: PageDetailPayload;
   appUrl: string;
   onRefresh: () => Promise<void>;
   onUseTemplate: (tpl: IncidentTemplate) => void;
+  onConfirm: (opts: ConfirmDialogOptions) => void;
+  onNotify: (msg: string, type?: "success" | "error") => void;
 }) {
   const router = useRouter();
   const [section, setSection] = useState<SettingsSection>("components");
   const [saving, setSaving] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
 
   // Basic settings state
   const [name, setName] = useState(data.page.name);
@@ -135,11 +139,6 @@ export function SettingsTab({
 
   const [copiedWidget, setCopiedWidget] = useState(false);
 
-  function showSaved(msg = "Saved changes") {
-    setToast(msg);
-    setTimeout(() => setToast(null), 2500);
-  }
-
   async function savePagePatch(patch: Record<string, unknown>) {
     setSaving(true);
     try {
@@ -150,11 +149,11 @@ export function SettingsTab({
       });
       if (!res.ok) {
         const d = await res.json();
-        alert(d.error || "Failed to save settings");
+        onNotify(d.error || "Failed to save settings", "error");
         return;
       }
       await onRefresh();
-      showSaved();
+      onNotify("Saved changes");
     } finally {
       setSaving(false);
     }
@@ -173,31 +172,35 @@ export function SettingsTab({
       const res = await fetch("/api/upload", { method: "POST", body: fd });
       const body = await res.json();
       if (!res.ok) {
-        alert(body.error || "Upload failed");
+        onNotify(body.error || "Upload failed", "error");
         return;
       }
       onDone(body.url);
-      showSaved("Uploaded to storage");
+      onNotify("Uploaded to Cloudflare R2");
     } finally {
       setUploadingField(null);
     }
   }
 
-  async function handleDeletePage() {
-    if (
-      !confirm(
-        `Permanently delete "${data.page.name}" and all its components, incidents, and subscribers?`
-      )
-    ) {
-      return;
-    }
-    const res = await fetch(`/api/admin/pages/${data.page.id}`, {
-      method: "DELETE",
+  function handleDeletePage() {
+    onConfirm({
+      title: `Delete "${data.page.name}"?`,
+      description:
+        "This permanently deletes the status page along with all components, incidents, monitors, and subscribers. This action cannot be undone.",
+      confirmLabel: "Delete status page",
+      variant: "danger",
+      onConfirm: async () => {
+        const res = await fetch(`/api/admin/pages/${data.page.id}`, {
+          method: "DELETE",
+        });
+        if (!res.ok) {
+          onNotify("Failed to delete status page", "error");
+          return;
+        }
+        router.push("/admin");
+        router.refresh();
+      },
     });
-    if (res.ok) {
-      router.push("/admin");
-      router.refresh();
-    }
   }
 
   async function addSubscriber(e: React.FormEvent) {
@@ -214,7 +217,7 @@ export function SettingsTab({
     });
     setSubEndpoint("");
     await onRefresh();
-    showSaved("Subscriber added");
+    onNotify("Subscriber added");
   }
 
   async function removeSubscriber(id: string) {
@@ -222,6 +225,7 @@ export function SettingsTab({
       method: "DELETE",
     });
     await onRefresh();
+    onNotify("Subscriber removed");
   }
 
   async function createTemplate(e: React.FormEvent) {
@@ -244,7 +248,7 @@ export function SettingsTab({
     setTplTitle("");
     setTplMessage("");
     await onRefresh();
-    showSaved("Template created");
+    onNotify("Template created");
   }
 
   async function deleteTemplate(id: string) {
@@ -252,6 +256,7 @@ export function SettingsTab({
       method: "DELETE",
     });
     await onRefresh();
+    onNotify("Template deleted");
   }
 
   async function createMonitor(e: React.FormEvent) {
@@ -273,14 +278,14 @@ export function SettingsTab({
       });
       if (!res.ok) {
         const d = await res.json();
-        alert(d.error || "Failed to add monitor");
+        onNotify(d.error || "Failed to add monitor", "error");
         return;
       }
       setMonName("");
       setMonUrl("");
       setMonCompId("");
       await onRefresh();
-      showSaved("Monitor created & checked");
+      onNotify("Monitor created & checked");
     } finally {
       setSaving(false);
     }
@@ -295,7 +300,7 @@ export function SettingsTab({
         body: JSON.stringify({ id, action: "run" }),
       });
       await onRefresh();
-      showSaved("Check completed");
+      onNotify("Monitor check completed");
     } finally {
       setRunningMonitorId(null);
     }
@@ -306,6 +311,7 @@ export function SettingsTab({
       method: "DELETE",
     });
     await onRefresh();
+    onNotify("Monitor removed");
   }
 
   const widgetEndpoint = `${appUrl}/api/public/${data.page.slug}/widget`;
@@ -343,13 +349,6 @@ fetch("${widgetEndpoint}")
             );
           })}
         </nav>
-
-        {toast && (
-          <div className="mt-4 flex items-center gap-1.5 rounded-lg border border-[#1CD86A]/30 bg-[#1CD86A]/10 px-3 py-2 text-xs font-medium text-[#1CD86A]">
-            <Check className="h-3.5 w-3.5" />
-            {toast}
-          </div>
-        )}
       </aside>
 
       {/* Main Settings Content */}
@@ -359,6 +358,8 @@ fetch("${widgetEndpoint}")
             data={data}
             onRefresh={onRefresh}
             onSavePagePatch={savePagePatch}
+            onConfirm={onConfirm}
+            onNotify={onNotify}
           />
         )}
 

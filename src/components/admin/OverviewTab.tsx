@@ -21,14 +21,20 @@ import {
 } from "@/lib/status-types";
 import { formatDateTime } from "@/lib/utils";
 
+import type { ConfirmDialogOptions } from "@/components/ui/ConfirmDialog";
+
 export function OverviewTab({
   data,
   onRefresh,
   onOpenCreate,
+  onConfirm,
+  onNotify,
 }: {
   data: PageDetailPayload;
   onRefresh: () => Promise<void>;
   onOpenCreate: (type: IncidentType) => void;
+  onConfirm: (opts: ConfirmDialogOptions) => void;
+  onNotify: (msg: string, type?: "success" | "error") => void;
 }) {
   const [updatingIncidentId, setUpdatingIncidentId] = useState<string | null>(
     null
@@ -98,17 +104,30 @@ export function OverviewTab({
     }
   }
 
-  async function deleteIncident(incidentId: string) {
-    if (!confirm("Delete this incident and all its updates?")) return;
-    setBusyId(incidentId);
-    try {
-      await fetch(`/api/admin/pages/${data.page.id}/incidents/${incidentId}`, {
-        method: "DELETE",
-      });
-      await onRefresh();
-    } finally {
-      setBusyId(null);
-    }
+  function deleteIncident(incidentId: string, title: string) {
+    onConfirm({
+      title: "Delete incident",
+      description: `Permanently delete "${title}" and all of its timeline updates? This action cannot be undone.`,
+      confirmLabel: "Delete incident",
+      variant: "danger",
+      onConfirm: async () => {
+        setBusyId(incidentId);
+        try {
+          const res = await fetch(
+            `/api/admin/pages/${data.page.id}/incidents/${incidentId}`,
+            { method: "DELETE" }
+          );
+          if (!res.ok) {
+            onNotify("Failed to delete incident", "error");
+            return;
+          }
+          await onRefresh();
+          onNotify("Incident deleted");
+        } finally {
+          setBusyId(null);
+        }
+      },
+    });
   }
 
   async function updateReportStatus(
@@ -194,8 +213,8 @@ export function OverviewTab({
                       Post update
                     </button>
                     <button
-                      onClick={() => deleteIncident(inc.id)}
-                      className="rounded-lg border border-[#1f1f1f] p-1.5 text-zinc-400 hover:text-red-600 cursor-pointer"
+                      onClick={() => deleteIncident(inc.id, inc.title)}
+                      className="rounded-lg border border-[#1f1f1f] p-1.5 text-zinc-400 hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-400 transition cursor-pointer"
                       title="Delete incident"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -436,8 +455,8 @@ export function OverviewTab({
                   </p>
                 </div>
                 <button
-                  onClick={() => deleteIncident(inc.id)}
-                  className="rounded-lg p-1.5 text-zinc-400 hover:text-red-600 cursor-pointer"
+                  onClick={() => deleteIncident(inc.id, inc.title)}
+                  className="rounded-lg p-1.5 text-zinc-400 hover:bg-red-500/10 hover:text-red-400 transition cursor-pointer"
                   title="Delete"
                 >
                   <Trash2 className="h-3.5 w-3.5" />

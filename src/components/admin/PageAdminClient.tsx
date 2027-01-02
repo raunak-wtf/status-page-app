@@ -14,6 +14,11 @@ import type { PageDetailPayload } from "./types";
 import { OverviewTab } from "./OverviewTab";
 import { SettingsTab } from "./SettingsTab";
 import { IncidentModal } from "./IncidentModal";
+import {
+  ConfirmDialog,
+  type ConfirmDialogOptions,
+} from "@/components/ui/ConfirmDialog";
+import { ToastStack, type ToastMessage } from "@/components/ui/Toast";
 
 export function PageAdminClient({
   initialData,
@@ -30,6 +35,24 @@ export function PageAdminClient({
     type: IncidentType;
     template?: IncidentTemplate | null;
   }>({ open: false, type: "incident", template: null });
+  const [confirmOptions, setConfirmOptions] =
+    useState<ConfirmDialogOptions | null>(null);
+  const [toasts, setToasts] = useState<ToastMessage[]>([]);
+
+  const notify = useCallback(
+    (message: string, type: "success" | "error" = "success") => {
+      const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      setToasts((prev) => [...prev.slice(-3), { id, type, message }]);
+      setTimeout(() => {
+        setToasts((prev) => prev.filter((t) => t.id !== id));
+      }, 3200);
+    },
+    []
+  );
+
+  const askConfirm = useCallback((opts: ConfirmDialogOptions) => {
+    setConfirmOptions(opts);
+  }, []);
 
   const refresh = useCallback(async () => {
     const res = await fetch(`/api/admin/pages/${data.page.id}`, {
@@ -93,7 +116,7 @@ export function PageAdminClient({
                 className="inline-flex items-center gap-1.5 rounded-l-lg bg-[#1CD86A] px-3.5 py-1.5 text-xs font-semibold text-black hover:bg-[#19c460] transition cursor-pointer"
               >
                 <PenLine className="h-3.5 w-3.5" />
-                Create status page incident
+                Create incident
               </button>
               <button
                 type="button"
@@ -105,7 +128,7 @@ export function PageAdminClient({
               </button>
 
               {showCreateMenu && (
-                <div className="absolute right-0 top-full mt-1.5 w-52 rounded-xl border border-[#262626] bg-[#0a0a0a] py-1 shadow-2xl z-30">
+                <div className="absolute right-0 top-full mt-1.5 w-52 rounded-xl border border-[#262626] bg-[#0a0a0a] py-1 shadow-2xl z-30 animate-fade-up">
                   <button
                     type="button"
                     onClick={() => {
@@ -169,7 +192,7 @@ export function PageAdminClient({
         </div>
       </header>
 
-      <main className="px-6">
+      <main className="px-6 pb-16">
         {tab === "overview" ? (
           <OverviewTab
             data={data}
@@ -177,6 +200,8 @@ export function PageAdminClient({
             onOpenCreate={(type) =>
               setComposerState({ open: true, type, template: null })
             }
+            onConfirm={askConfirm}
+            onNotify={notify}
           />
         ) : (
           <SettingsTab
@@ -190,6 +215,8 @@ export function PageAdminClient({
                 template: tpl,
               })
             }
+            onConfirm={askConfirm}
+            onNotify={notify}
           />
         )}
       </main>
@@ -204,9 +231,24 @@ export function PageAdminClient({
           onClose={() =>
             setComposerState({ open: false, type: "incident", template: null })
           }
-          onCreated={refresh}
+          onCreated={async () => {
+            await refresh();
+            notify("Published update to status page");
+          }}
         />
       )}
+
+      <ConfirmDialog
+        options={confirmOptions}
+        onClose={() => setConfirmOptions(null)}
+      />
+
+      <ToastStack
+        toasts={toasts}
+        onDismiss={(id) =>
+          setToasts((prev) => prev.filter((t) => t.id !== id))
+        }
+      />
     </div>
   );
 }

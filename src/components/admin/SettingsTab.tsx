@@ -18,6 +18,7 @@ import type { ConfirmDialogOptions } from "@/components/ui/ConfirmDialog";
 import type { OptimisticRunner } from "./PageAdminClient";
 import type { PageDetailPayload } from "./types";
 import { ComponentsSettingsSection } from "./ComponentsSettingsSection";
+import { IntegrationsSettingsSection } from "./IntegrationsSettingsSection";
 
 type SettingsSection =
   | "basic"
@@ -25,6 +26,7 @@ type SettingsSection =
   | "components"
   | "custom_domain"
   | "customization"
+  | "integrations"
   | "monitors"
   | "page_views"
   | "subscriptions"
@@ -37,6 +39,7 @@ const NAV_ITEMS: { id: SettingsSection; label: string }[] = [
   { id: "components", label: "Components" },
   { id: "custom_domain", label: "Custom domain" },
   { id: "customization", label: "Customization" },
+  { id: "integrations", label: "Integrations" },
   { id: "monitors", label: "Uptime monitors" },
   { id: "page_views", label: "Page views" },
   { id: "subscriptions", label: "Subscriptions" },
@@ -392,6 +395,14 @@ fetch("${widgetEndpoint}")
             onNotify={onNotify}
             onOptimistic={onOptimistic}
             onMutateLocal={onMutateLocal}
+          />
+        )}
+
+        {section === "integrations" && (
+          <IntegrationsSettingsSection
+            pageId={data.page.id}
+            onConfirm={onConfirm}
+            onNotify={onNotify}
           />
         )}
 

@@ -47,6 +47,7 @@
 - **Components & Groups**: Reorder components, organize into collapsible groups, toggle visibility and uptime charts, choose historical display mode (`Coloured bars and uptime percentage`, `Coloured bars only`, `Nothing`), and configure uptime decimal places with a live preview.
 - **Incidents, Scheduled Maintenance & Notices**: Full lifecycle updates (`investigating` → `identified` → `monitoring` → `resolved`; `scheduled` → `in_progress` → `completed`), automatic component status transitions, and reusable incident templates.
 - **Automated HTTP/HTTPS Uptime Monitors (`/api/cron/monitors`)**: Ping endpoints on a schedule, track latency & status codes, auto-update linked components, and optionally auto-open incidents after 2 consecutive failures.
+- **Telegram & Slack Updates**: Connect a Telegram chat or channel and a Slack channel per status page (**Settings > Integrations**). Incident, maintenance and notice updates are posted when "notify subscribers" is on. Credentials are stored encrypted with a key derived from `AUTH_SECRET`, so changing it means connecting them again.
 - **Private Cloudflare R2 / S3 Asset Proxy (`/api/assets/*`)**: Upload logos & favicons directly from the Branding tab — works with a **100% private R2 bucket** (no `r2.dev` or R2 CORS setup required).
 - **Custom Domain Routing**: Map any subdomain (e.g. `status.yourdomain.com`) per status page via **Settings → Custom domain** and automatic Next.js middleware rewriting.
 

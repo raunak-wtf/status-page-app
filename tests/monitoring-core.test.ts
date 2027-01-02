@@ -1,0 +1,130 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  LIMITS,
+  buildSeries,
+  clampTotal,
+  failureRate,
+  fingerprint,
+  generateApiKey,
+  incidentDraftTitle,
+  normalizeEvents,
+  parsePayload,
+  readBodyCapped,
+  sanitizeUrl,
+  scrubText,
+  sha256Hex,
+} from "../src/lib/monitoring-core.ts";
+
+const now = new Date("2026-03-10T12:30:00Z");
+
+function events(input: unknown) {
+  const parsed = parsePayload(input);
+  assert.ok(parsed.ok);
+  return normalizeEvents(parsed.payload, now);
+}
+
+test("scrubs secrets, emails and query strings from text", () => {
+  const out = scrubText(
+    "user jane.doe@example.com password=hunter2 Authorization: Bearer abc.def.ghij " +
+      "at https://x.io/a.js?token=zzz:1:2 db postgres://u:pw@host/db key spm_0123456789abcdef0123",
+    500
+  );
+  for (const leak of ["jane.doe", "hunter2", "abc.def", "zzz", "u:pw", "0123456789abcdef"]) {
+    assert.ok(!out.includes(leak), `${leak} leaked: ${out}`);
+  }
+  assert.match(out, /a\.js:1:2/);
+});
+
+test("scrubbing long hostile input stays fast and capped", () => {
+  const started = performance.now();
+  for (const input of ["a".repeat(100_000), "eyJaaaaa".repeat(10_000), "a.".repeat(50_000)]) {
+    assert.ok(scrubText(input, LIMITS.stack).length <= LIMITS.stack);
+  }
+  assert.ok(performance.now() - started < 2000);
+});
+
+test("URLs lose credentials, query and fragment", () => {
+  assert.equal(
+    sanitizeUrl("https://user:pw@api.example.com/v1/items?session=1#top"),
+    "https://api.example.com/v1/items"
+  );
+});
+
+test("rejects bad payloads and oversized batches", () => {
+  assert.equal(parsePayload(null).ok, false);
+  assert.equal(parsePayload({ events: "no" }).ok, false);
+  const many = Array.from({ length: LIMITS.batchEvents + 1 }, () => ({ message: "x" }));
+  assert.equal(parsePayload({ events: many }).ok, false);
+});
+
+test("clamps strings, timestamps and counters", () => {
+  const [old, future] = events({
+    events: [
+      { message: "m".repeat(9000), timestamp: 0, count: 1e9, statusCode: 9999 },
+      { message: "x", timestamp: "2999-01-01T00:00:00Z", count: -5 },
+    ],
+  });
+  assert.equal(old.message.length, LIMITS.message);
+  assert.equal(old.count, LIMITS.eventCount);
+  assert.equal(old.statusCode, null);
+  assert.equal(old.occurredAt.getTime(), now.getTime() - LIMITS.maxEventAgeMs);
+  assert.equal(future.occurredAt.getTime(), now.getTime());
+  assert.equal(future.count, 1);
+  const parsed = parsePayload({ requests: { total: 1e12 } });
+  assert.ok(parsed.ok);
+  assert.equal(clampTotal(parsed.payload), LIMITS.totalRequests);
+});
+
+test("caps the body on actual bytes", async () => {
+  const post = (body: string) => new Request("http://x", { method: "POST", body });
+  assert.equal(await readBodyCapped(post("héllo"), 6), "héllo");
+  assert.equal(await readBodyCapped(post("héllo"), 5), null);
+  assert.equal(await readBodyCapped(post("x".repeat(LIMITS.bodyBytes + 1))), null);
+});
+
+test("fingerprints group repeats and separate different problems", async () => {
+  const [a, b, c, d, e] = events({
+    events: [
+      { message: "Order 123 failed", stack: "Error\n    at pay (app.js:10:5)" },
+      { message: "Order 987 failed", stack: "Error\n    at pay (app.js:11:9)" },
+      { message: "Order 123 failed", stack: "Error\n    at refund (app.js:10:5)" },
+      { type: "request", method: "get", url: "/users/1?x=1", statusCode: 500 },
+      { type: "request", method: "GET", url: "/users/2", statusCode: 500 },
+    ],
+  });
+  assert.equal(await fingerprint(a), await fingerprint(b));
+  assert.notEqual(await fingerprint(a), await fingerprint(c));
+  assert.equal(await fingerprint(d), await fingerprint(e));
+});
+
+test("API keys are random and stored as a digest", async () => {
+  const key = generateApiKey();
+  assert.match(key, /^spm_[0-9a-f]{48}$/);
+  assert.notEqual(key, generateApiKey());
+  assert.match(await sha256Hex(key), /^[0-9a-f]{64}$/);
+});
+
+test("failure rate and chart series", () => {
+  assert.equal(failureRate(1, 0), null);
+  assert.equal(failureRate(5, 2), 1);
+  const row = (hour: string, failed: number, total: number) => ({
+    hour: new Date(hour),
+    errors: 1,
+    failedRequests: failed,
+    totalRequests: total,
+  });
+  const rows = [row("2026-03-10T12:00:00Z", 1, 10), row("2026-03-09T01:00:00Z", 2, 10)];
+  const day = buildSeries(rows, "24h", now);
+  assert.equal(day.series.length, 24);
+  assert.equal(day.series[23].failureRate, 0.1);
+  assert.equal(day.totals.errors, 1);
+  const week = buildSeries(rows, "7d", now);
+  assert.equal(week.series.length, 7);
+  assert.equal(week.totals.failureRate, 0.15);
+});
+
+test("incident draft title carries no error details", () => {
+  assert.equal(incidentDraftTitle("error", "API"), "Elevated errors affecting API");
+  assert.equal(incidentDraftTitle("request"), "Failing requests");
+});

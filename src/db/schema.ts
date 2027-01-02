@@ -335,6 +335,116 @@ export const pageIntegrations = pgTable(
   ]
 );
 
+export const errorProjects = pgTable(
+  "error_projects",
+  {
+    id: text("id").primaryKey(),
+    statusPageId: text("status_page_id")
+      .notNull()
+      .references(() => statusPages.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    componentId: text("component_id").references(() => components.id, {
+      onDelete: "set null",
+    }),
+    keyHash: text("key_hash").notNull(), // SHA-256 of the API key
+    keyPrefix: text("key_prefix").notNull(),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+    rateWindowStart: timestamp("rate_window_start", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    rateCount: integer("rate_count").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("error_projects_key_hash_idx").on(table.keyHash),
+    index("error_projects_page_idx").on(table.statusPageId),
+  ]
+);
+
+export const errorGroups = pgTable(
+  "error_groups",
+  {
+    id: text("id").primaryKey(),
+    statusPageId: text("status_page_id")
+      .notNull()
+      .references(() => statusPages.id, { onDelete: "cascade" }),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => errorProjects.id, { onDelete: "cascade" }),
+    fingerprint: text("fingerprint").notNull(),
+    kind: text("kind").notNull().default("error"), // error | request
+    level: text("level").notNull().default("error"),
+    message: text("message").notNull(),
+    stack: text("stack").notNull().default(""),
+    url: text("url").notNull().default(""),
+    method: text("method").notNull().default(""),
+    statusCode: integer("status_code"),
+    environment: text("environment").notNull().default(""),
+    release: text("release").notNull().default(""),
+    count: integer("count").notNull().default(0),
+    firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).notNull().defaultNow(),
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
+    status: text("status").notNull().default("open"), // open | resolved | ignored
+    incidentId: text("incident_id").references(() => incidents.id, {
+      onDelete: "set null",
+    }),
+  },
+  (table) => [
+    uniqueIndex("error_groups_project_fingerprint_idx").on(
+      table.projectId,
+      table.fingerprint
+    ),
+    index("error_groups_page_seen_idx").on(table.statusPageId, table.lastSeenAt),
+    index("error_groups_page_status_seen_idx").on(
+      table.statusPageId,
+      table.status,
+      table.lastSeenAt
+    ),
+  ]
+);
+
+export const errorEvents = pgTable(
+  "error_events",
+  {
+    id: text("id").primaryKey(),
+    groupId: text("group_id")
+      .notNull()
+      .references(() => errorGroups.id, { onDelete: "cascade" }),
+    occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull().defaultNow(),
+    count: integer("count").notNull().default(1),
+    message: text("message").notNull(),
+    stack: text("stack").notNull().default(""),
+    url: text("url").notNull().default(""),
+    method: text("method").notNull().default(""),
+    statusCode: integer("status_code"),
+    environment: text("environment").notNull().default(""),
+    release: text("release").notNull().default(""),
+  },
+  (table) => [
+    index("error_events_group_time_idx").on(table.groupId, table.occurredAt),
+    index("error_events_time_idx").on(table.occurredAt),
+  ]
+);
+
+export const errorStats = pgTable(
+  "error_stats",
+  {
+    id: text("id").primaryKey(),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => errorProjects.id, { onDelete: "cascade" }),
+    hour: timestamp("hour", { withTimezone: true }).notNull(),
+    errors: integer("errors").notNull().default(0),
+    failedRequests: integer("failed_requests").notNull().default(0),
+    totalRequests: integer("total_requests").notNull().default(0),
+  },
+  (table) => [
+    uniqueIndex("error_stats_project_hour_idx").on(table.projectId, table.hour),
+    index("error_stats_hour_idx").on(table.hour),
+  ]
+);
+
 export const authRateLimits = pgTable("auth_rate_limits", {
   key: text("key").primaryKey(),
   attempts: integer("attempts").notNull().default(0),
@@ -355,3 +465,6 @@ export type ProblemReport = typeof problemReports.$inferSelect;
 export type Monitor = typeof monitors.$inferSelect;
 export type PageIntegration = typeof pageIntegrations.$inferSelect;
 export type MonitorCheck = typeof monitorChecks.$inferSelect;
+export type ErrorProject = typeof errorProjects.$inferSelect;
+export type ErrorGroup = typeof errorGroups.$inferSelect;
+export type ErrorEvent = typeof errorEvents.$inferSelect;

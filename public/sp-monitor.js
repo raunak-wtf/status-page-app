@@ -1,0 +1,376 @@
+/*!
+ * sp-monitor: error and failed-request reporting for your status page.
+ * Browser: <script src="https://STATUS_HOST/sp-monitor.js" data-key="spm_..."></script>
+ * Node 18+: require("./sp-monitor.js").init({ key: "spm_...", endpoint: "https://STATUS_HOST/api/ingest" })
+ * No dependencies. It must never throw into, or change the behavior of, the host app.
+ */
+(function (root) {
+  "use strict";
+
+  var MAX_QUEUE = 100;
+  var MAX_BATCH = 30;
+  var MAX_BYTES = 60000;
+  var SEND_DELAY = 10000;
+  var TOTALS_DELAY = 30000;
+
+  var script = root.document && root.document.currentScript;
+  var isNode = !root.document && !!(root.process && root.process.versions && root.process.versions.node);
+  var state = null;
+
+  function safe(fn) {
+    return function () {
+      try {
+        return fn.apply(this, arguments);
+      } catch (e) {
+        /* monitoring must never break the host app */
+      }
+    };
+  }
+
+  function text(value, max) {
+    return String(value === undefined || value === null ? "" : value).slice(0, max);
+  }
+
+  function absoluteUrl(url) {
+    try {
+      return new root.URL(String(url), root.location && root.location.href).href;
+    } catch (e) {
+      return String(url);
+    }
+  }
+
+  function bareUrl(url) {
+    return text(url, 1000).split(/[?#]/)[0].replace(/\/\/[^/@]*@/, "//").slice(0, 500);
+  }
+
+  function isOwn(url) {
+    return bareUrl(absoluteUrl(url)) === state.ownUrl;
+  }
+
+  function byteLength(value) {
+    return root.TextEncoder ? new root.TextEncoder().encode(value).length : value.length * 3;
+  }
+
+  function enqueue(event) {
+    event.timestamp = Date.now();
+    var signature = [event.type, event.message, event.method, event.statusCode, event.url, event.stack].join("|");
+    for (var i = 0; i < state.queue.length; i++) {
+      if (state.queue[i].signature === signature) {
+        state.queue[i].event.count += 1;
+        return;
+      }
+    }
+    if (state.queue.length >= MAX_QUEUE) return;
+    event.count = 1;
+    state.queue.push({ signature: signature, event: event });
+    schedule(SEND_DELAY);
+  }
+
+  function schedule(delay) {
+    if (!state) return;
+    var due = Date.now() + delay;
+    if (state.timer !== null) {
+      if (state.due <= due) return;
+      root.clearTimeout(state.timer);
+    }
+    state.due = due;
+    state.timer = root.setTimeout(safe(flush), delay);
+    if (state.timer && state.timer.unref) state.timer.unref();
+  }
+
+  /** Removes one request body's worth of data from the queue. */
+  function takeBatch() {
+    if (!state.queue.length && !state.total) return null;
+    var payload = {
+      key: state.key,
+      environment: state.environment,
+      release: state.release,
+      events: [],
+      requests: { total: state.total }
+    };
+    state.total = 0;
+    var size = byteLength(JSON.stringify(payload));
+    while (state.queue.length && payload.events.length < MAX_BATCH) {
+      var next = state.queue[0].event;
+      var length = byteLength(JSON.stringify(next)) + 1;
+      if (size + length > MAX_BYTES && payload.events.length) break;
+      state.queue.shift();
+      payload.events.push(next);
+      size += length;
+    }
+    return JSON.stringify(payload);
+  }
+
+  /** Sends what is queued. Failed sends are dropped so errors cannot pile up. */
+  function flush() {
+    if (!state) return Promise.resolve();
+    if (state.timer !== null) {
+      root.clearTimeout(state.timer);
+      state.timer = null;
+    }
+    var sends = [];
+    var body;
+    while (sends.length < 4 && (body = takeBatch())) sends.push(send(body));
+    if (state.queue.length) schedule(SEND_DELAY); // the rest goes out next time
+    return Promise.all(sends).then(function () {});
+  }
+
+  function send(body) {
+    var ignore = function () {};
+    try {
+      // text/plain keeps this a simple request, with no CORS preflight.
+      var options = {
+        method: "POST",
+        headers: { "Content-Type": "text/plain" },
+        body: body,
+        credentials: "omit"
+      };
+      if (!isNode) options.keepalive = true;
+      if (root.AbortSignal && root.AbortSignal.timeout) options.signal = root.AbortSignal.timeout(5000);
+      return state.fetch.call(root, state.endpoint, options).then(ignore, ignore);
+    } catch (e) {
+      return Promise.resolve();
+    }
+  }
+
+  function flushOnHide() {
+    if (!state) return;
+    var body;
+    var tries = 0;
+    while (tries++ < 4 && (body = takeBatch())) {
+      var beacon = root.navigator && root.navigator.sendBeacon;
+      if (!beacon || !root.navigator.sendBeacon(state.endpoint, body)) send(body);
+    }
+  }
+
+  /** A crashing Node process cannot finish async work, so send from a child process. */
+  function flushBeforeCrash() {
+    var load = root.process.getBuiltinModule || (typeof require === "function" ? require : null);
+    if (!load) return;
+    var childProcess = load("node:child_process");
+    var body = takeBatch();
+    if (!body) return;
+    var code =
+      "let b='';process.stdin.on('data',d=>b+=d).on('end',()=>" +
+      "fetch(process.argv[1],{method:'POST',headers:{'Content-Type':'text/plain'},body:b," +
+      "signal:AbortSignal.timeout(2000)}).catch(()=>{}))";
+    childProcess.spawnSync(root.process.execPath, ["-e", code, state.endpoint], {
+      input: body,
+      timeout: 3000,
+      stdio: ["pipe", "ignore", "ignore"],
+      windowsHide: true
+    });
+  }
+
+  function errorEvent(error, extra) {
+    var isError = error && typeof error === "object";
+    var name = isError && error.name ? error.name + ": " : "";
+    var event = {
+      type: "error",
+      level: "error",
+      message: text(name + (isError && error.message !== undefined ? error.message : error), 500),
+      stack: text(isError && error.stack, 4000),
+      url: root.location ? bareUrl(root.location.href) : ""
+    };
+    for (var key in extra || {}) event[key] = extra[key];
+    return event;
+  }
+
+  function recordRequest(method, url, status, error) {
+    if (!state) return;
+    state.total += 1;
+    var failed = error !== undefined || status === 0 || status >= 500 || (state.include4xx && status >= 400);
+    if (!failed) {
+      schedule(TOTALS_DELAY);
+      return;
+    }
+    var target = bareUrl(absoluteUrl(url));
+    var verb = text(method || "GET", 10).toUpperCase();
+    enqueue({
+      type: "request",
+      level: "error",
+      method: verb,
+      url: target,
+      statusCode: status || undefined,
+      message: text(verb + " " + target + (status ? " returned " + status : " failed (network error)"), 500)
+    });
+  }
+
+  function patchFetch() {
+    var original = root.fetch;
+    if (typeof original !== "function") return;
+    var wrapped = function (input, init) {
+      var context = this === undefined ? root : this;
+      var request = null;
+      try {
+        var url = typeof input === "string" || !input.url ? String(input) : input.url;
+        if (state && !isOwn(url)) {
+          request = { url: url, method: (init && init.method) || (input && input.method) || "GET" };
+        }
+      } catch (e) {
+        request = null;
+      }
+      var result = original.apply(context, arguments);
+      if (!request) return result;
+      return result.then(
+        function (response) {
+          safe(recordRequest)(request.method, request.url, response.status);
+          return response;
+        },
+        function (error) {
+          // Cancelled by the app itself: not a failure.
+          if (!error || error.name !== "AbortError") safe(recordRequest)(request.method, request.url, 0, error);
+          throw error;
+        }
+      );
+    };
+    root.fetch = wrapped;
+    state.undo.push(function () {
+      if (root.fetch === wrapped) root.fetch = original;
+    });
+  }
+
+  function patchXhr() {
+    var proto = root.XMLHttpRequest && root.XMLHttpRequest.prototype;
+    if (!proto) return;
+    var open = proto.open;
+    var send_ = proto.send;
+    var wrappedOpen = function (method, url) {
+      try {
+        this.__spm = { method: method, url: String(url), aborted: false, listening: this.__spm && this.__spm.listening };
+      } catch (e) {
+        /* ignore */
+      }
+      return open.apply(this, arguments);
+    };
+    var wrappedSend = function () {
+      try {
+        var xhr = this;
+        if (state && xhr.__spm && !xhr.__spm.listening && !isOwn(xhr.__spm.url)) {
+          xhr.__spm.listening = true;
+          xhr.addEventListener("abort", function () {
+            xhr.__spm.aborted = true;
+          });
+          xhr.addEventListener(
+            "loadend",
+            safe(function () {
+              if (state && !xhr.__spm.aborted && !isOwn(xhr.__spm.url)) {
+                recordRequest(xhr.__spm.method, xhr.__spm.url, xhr.status);
+              }
+            })
+          );
+        }
+      } catch (e) {
+        /* ignore */
+      }
+      return send_.apply(this, arguments);
+    };
+    proto.open = wrappedOpen;
+    proto.send = wrappedSend;
+    state.undo.push(function () {
+      if (proto.open === wrappedOpen) proto.open = open;
+      if (proto.send === wrappedSend) proto.send = send_;
+    });
+  }
+
+  function listen(target, name, handler) {
+    var wrapped = safe(handler);
+    target.addEventListener(name, wrapped);
+    state.undo.push(function () {
+      target.removeEventListener(name, wrapped);
+    });
+  }
+
+  function watchBrowser() {
+    if (!root.addEventListener) return;
+    listen(root, "error", function (e) {
+      if (!e.error && !e.message) return;
+      enqueue(errorEvent(e.error || e.message));
+    });
+    listen(root, "unhandledrejection", function (e) {
+      enqueue(errorEvent(e.reason, { message: text("Unhandled rejection: " + ((e.reason && e.reason.message) || e.reason), 500) }));
+    });
+    listen(root, "pagehide", flushOnHide);
+    if (root.document && root.document.addEventListener) {
+      listen(root.document, "visibilitychange", function () {
+        if (root.document.visibilityState === "hidden") flushOnHide();
+      });
+    }
+  }
+
+  function watchNode() {
+    var process = root.process;
+    // The monitor event only observes: Node still crashes, or calls your handler, as before.
+    var onException = safe(function (error) {
+      enqueue(errorEvent(error, { level: "fatal" }));
+      if (process.listenerCount("uncaughtException") === 0) flushBeforeCrash();
+      else flush();
+    });
+    var onBeforeExit = safe(function () {
+      if (state && (state.queue.length || state.total)) flush();
+    });
+    process.on("uncaughtExceptionMonitor", onException);
+    process.on("beforeExit", onBeforeExit);
+    state.undo.push(function () {
+      process.removeListener("uncaughtExceptionMonitor", onException);
+      process.removeListener("beforeExit", onBeforeExit);
+    });
+  }
+
+  var api = {
+    init: safe(function (options) {
+      if (state || !options || !options.key || typeof root.fetch !== "function") return;
+      var endpoint = options.endpoint;
+      if (!endpoint && script && script.src) endpoint = new root.URL("/api/ingest", script.src).href;
+      if (!endpoint) return;
+      state = {
+        key: options.key,
+        endpoint: absoluteUrl(endpoint),
+        environment: options.environment,
+        release: options.release,
+        include4xx: !!options.include4xx,
+        fetch: root.fetch,
+        queue: [],
+        total: 0,
+        timer: null,
+        due: 0,
+        undo: []
+      };
+      state.ownUrl = bareUrl(state.endpoint);
+      safe(patchFetch)();
+      safe(patchXhr)();
+      safe(isNode ? watchNode : watchBrowser)();
+    }),
+    captureError: safe(function (error, extra) {
+      if (state) enqueue(errorEvent(error, extra));
+    }),
+    flush: function () {
+      try {
+        return flush();
+      } catch (e) {
+        return Promise.resolve();
+      }
+    },
+    close: safe(function () {
+      if (!state) return;
+      if (state.timer !== null) root.clearTimeout(state.timer);
+      state.undo.forEach(function (undo) {
+        safe(undo)();
+      });
+      state = null;
+    })
+  };
+
+  root.StatusMonitor = api;
+  if (typeof module === "object" && module && module.exports) module.exports = api;
+
+  if (script && script.getAttribute("data-key")) {
+    api.init({
+      key: script.getAttribute("data-key"),
+      endpoint: script.getAttribute("data-endpoint"),
+      environment: script.getAttribute("data-environment") || undefined,
+      release: script.getAttribute("data-release") || undefined,
+      include4xx: script.getAttribute("data-include-4xx") === "true"
+    });
+  }
+})(typeof globalThis !== "undefined" ? globalThis : this);

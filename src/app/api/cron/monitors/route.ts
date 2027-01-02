@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { pruneMonitoringData } from "@/lib/monitoring";
 import { runAllActiveMonitors } from "@/lib/monitors";
 
 function isAuthorizedCron(request: Request): boolean {
@@ -20,6 +21,10 @@ export async function GET(request: Request) {
   }
 
   const results = await runAllActiveMonitors();
+  // Retention for projects that have stopped sending. Never fails the cron run.
+  await pruneMonitoringData().catch((err) =>
+    console.error("Monitoring retention failed", err)
+  );
   return NextResponse.json({
     ok: true,
     checked: results.length,

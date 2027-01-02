@@ -11,12 +11,18 @@ import {
   type IncidentType,
 } from "@/lib/status-types";
 
+export interface IncidentDraft {
+  title: string;
+  componentIds: string[];
+}
+
 export function IncidentModal({
   pageId,
   components,
   templates,
   initialType = "incident",
   initialTemplate,
+  initialDraft,
   onClose,
   onCreated,
 }: {
@@ -26,12 +32,15 @@ export function IncidentModal({
   initialType?: IncidentType;
   initialTemplate?: IncidentTemplate | null;
   onClose: () => void;
-  onCreated: () => void;
+  initialDraft?: IncidentDraft | null;
+  onCreated: (incidentId?: string) => void;
 }) {
   const [type, setType] = useState<IncidentType>(
     (initialTemplate?.type as IncidentType) || initialType
   );
-  const [title, setTitle] = useState(initialTemplate?.title || "");
+  const [title, setTitle] = useState(
+    initialTemplate?.title || initialDraft?.title || ""
+  );
   const [status, setStatus] = useState(
     initialTemplate?.status ||
       INCIDENT_STATUS_OPTIONS[
@@ -51,6 +60,9 @@ export function IncidentModal({
     Record<string, ComponentStatus>
   >(() => {
     const map: Record<string, ComponentStatus> = {};
+    for (const cid of initialDraft?.componentIds ?? []) {
+      map[cid] = "degraded_performance";
+    }
     if (initialTemplate?.componentIds) {
       for (const cid of initialTemplate.componentIds) {
         map[cid] =
@@ -138,7 +150,7 @@ export function IncidentModal({
         setError(data.error || "Failed to publish");
         return;
       }
-      onCreated();
+      onCreated(data.incident?.id);
       onClose();
     } catch {
       setError("Network error while creating incident");

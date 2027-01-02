@@ -13,7 +13,9 @@ import type { IncidentType } from "@/lib/status-types";
 import type { PageDetailPayload } from "./types";
 import { OverviewTab } from "./OverviewTab";
 import { SettingsTab } from "./SettingsTab";
-import { IncidentModal } from "./IncidentModal";
+import { IncidentModal, type IncidentDraft } from "./IncidentModal";
+import { ErrorsTab, type ErrorDraft } from "./ErrorsTab";
+import { incidentDraftTitle } from "@/lib/monitoring-core";
 import {
   ConfirmDialog,
   type ConfirmDialogOptions,
@@ -39,7 +41,11 @@ export function PageAdminClient({
   const [data, setData] = useState<PageDetailPayload>(initialData);
   const dataRef = useRef<PageDetailPayload>(initialData);
   dataRef.current = data;
-  const [tab, setTab] = useState<"overview" | "settings">("settings");
+  const [tab, setTab] = useState<"overview" | "errors" | "settings">("settings");
+  const [errorDraft, setErrorDraft] = useState<
+    (IncidentDraft & { groupId: string }) | null
+  >(null);
+  const [errorsReload, setErrorsReload] = useState(0);
   const [showCreateMenu, setShowCreateMenu] = useState(false);
   const [composerState, setComposerState] = useState<{
     open: boolean;
@@ -105,6 +111,29 @@ export function PageAdminClient({
     },
     [notify]
   );
+
+  function openErrorIncident({ groupId, kind, componentId }: ErrorDraft) {
+    const component = data.components.find((c) => c.id === componentId);
+    setErrorDraft({
+      groupId,
+      title: incidentDraftTitle(kind, component?.name),
+      componentIds: component ? [component.id] : [],
+    });
+    setComposerState({ open: true, type: "incident", template: null });
+  }
+
+  async function linkIncident(groupId: string, incidentId: string) {
+    const res = await fetch(
+      `/api/admin/pages/${dataRef.current.page.id}/monitoring/groups/${groupId}`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ incidentId }),
+      }
+    ).catch(() => null);
+    if (!res?.ok) notify("Incident published, but not linked to the issue", "error");
+    setErrorsReload((n) => n + 1);
+  }
 
   const publicUrl = `${appUrl}/s/${data.page.slug}`;
 
@@ -207,7 +236,7 @@ export function PageAdminClient({
           </div>
         </div>
 
-        {/* Sub-nav tabs: Overview | Settings */}
+        {/* Sub-nav tabs: Overview | Errors | Settings */}
         <div className="mx-auto flex max-w-6xl gap-6 px-6">
           <button
             type="button"
@@ -219,6 +248,17 @@ export function PageAdminClient({
             }`}
           >
             Overview
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("errors")}
+            className={`border-b-2 pb-2.5 text-sm font-medium transition cursor-pointer ${
+              tab === "errors"
+                ? "border-white text-white"
+                : "border-transparent text-zinc-500 hover:text-zinc-200"
+            }`}
+          >
+            Errors
           </button>
           <button
             type="button"
@@ -245,6 +285,16 @@ export function PageAdminClient({
             onConfirm={askConfirm}
             onNotify={notify}
             onOptimistic={runOptimistic}
+          />
+        ) : tab === "errors" ? (
+          <ErrorsTab
+            pageId={data.page.id}
+            appUrl={appUrl}
+            components={data.components}
+            reloadToken={errorsReload}
+            onCreateIncident={openErrorIncident}
+            onConfirm={askConfirm}
+            onNotify={notify}
           />
         ) : (
           <SettingsTab
@@ -273,10 +323,15 @@ export function PageAdminClient({
           templates={data.templates}
           initialType={composerState.type}
           initialTemplate={composerState.template}
-          onClose={() =>
-            setComposerState({ open: false, type: "incident", template: null })
-          }
-          onCreated={async () => {
+          initialDraft={errorDraft}
+          onClose={() => {
+            setErrorDraft(null);
+            setComposerState({ open: false, type: "incident", template: null });
+          }}
+          onCreated={async (incidentId) => {
+            if (errorDraft && incidentId) {
+              await linkIncident(errorDraft.groupId, incidentId);
+            }
             await refresh();
             notify("Published update to status page");
           }}

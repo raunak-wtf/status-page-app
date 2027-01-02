@@ -48,6 +48,7 @@
 - **Incidents, Scheduled Maintenance & Notices**: Full lifecycle updates (`investigating` → `identified` → `monitoring` → `resolved`; `scheduled` → `in_progress` → `completed`), automatic component status transitions, and reusable incident templates.
 - **Automated HTTP/HTTPS Uptime Monitors (`/api/cron/monitors`)**: Ping endpoints on a schedule, track latency & status codes, auto-update linked components, and optionally auto-open incidents after 2 consecutive failures.
 - **Telegram & Slack Updates**: Connect a Telegram chat or channel and a Slack channel per status page (**Settings > Integrations**). Incident, maintenance and notice updates are posted when "notify subscribers" is on. Credentials are stored encrypted with a key derived from `AUTH_SECRET`, so changing it means connecting them again.
+- **Site Error Monitoring**: Per status page projects with API keys, a drop-in browser/Node client, and an **Errors** tab with failure rates, issue details and incident drafts.
 - **Private Cloudflare R2 / S3 Asset Proxy (`/api/assets/*`)**: Upload logos & favicons directly from the Branding tab — works with a **100% private R2 bucket** (no `r2.dev` or R2 CORS setup required).
 - **Custom Domain Routing**: Map any subdomain (e.g. `status.yourdomain.com`) per status page via **Settings → Custom domain** and automatic Next.js middleware rewriting.
 
@@ -57,6 +58,53 @@
 - **Report a Problem**: Visitor-facing modal that logs issues in the admin Overview inbox and emails your `supportEmail`.
 - **History Timeline (`/s/[slug]/history`)**: Monthly grouped archive with `All | Incidents | Maintenance | Notices` tabs and component filtering.
 - **CORS-Enabled Widget API (`/api/public/[slug]/widget`)**: Embed live status indicators on any external website or app.
+
+---
+
+## Integrations and Site Monitoring
+
+### Telegram and Slack
+
+Open a status page, then **Settings > Integrations**. Updates are posted when "notify subscribers" is on.
+
+- **Telegram**: create a bot with @BotFather, add it to your group (or to your channel as an administrator), then save the bot token and the chat ID or `@channelname`.
+- **Slack**: create an app with Incoming Webhooks turned on, add a webhook for a channel, then save the `https://hooks.slack.com/services/...` URL.
+
+Use **Send test** to check the connection.
+
+### Errors and failed requests from your site
+
+Open the **Errors** tab, create a project (optionally linked to a component) and copy its key. The full key is shown once. It can only send events, so it is safe to put in browser code.
+
+Browser:
+
+```html
+<script src="https://status.example.com/sp-monitor.js" data-key="spm_..."></script>
+```
+
+Optional attributes: `data-environment`, `data-release`, `data-include-4xx="true"`, `data-endpoint`.
+
+Node 18+ (download `sp-monitor.js` from your status page first):
+
+```js
+const monitor = require("./sp-monitor.js");
+monitor.init({ key: process.env.SPM_KEY, endpoint: "https://status.example.com/api/ingest" });
+monitor.captureError(new Error("payment failed"));
+```
+
+The client records uncaught errors, unhandled rejections, and `fetch` (and in browsers `XMLHttpRequest`) calls that fail on the network or return 500 or higher. It counts all requests it sees so the tab can show a failure rate. It does not capture requests made with Node's `http` module.
+
+Any other stack can call the API directly:
+
+```bash
+curl -X POST https://status.example.com/api/ingest \
+  -H "Authorization: Bearer spm_..." -H "Content-Type: application/json" \
+  -d '{"events":[{"type":"request","method":"GET","url":"/api/cart","statusCode":502}],"requests":{"total":100}}'
+```
+
+Limits: 64 KB and 30 events per call, 300 calls per minute per key, 500 distinct issues per project. The last 100 occurrences of an issue are kept. Data older than 30 days is deleted (ignored issues are kept). Query strings are removed from URLs and common secrets and email addresses are redacted, but do not put personal data in error messages.
+
+From an issue, **Create incident** opens a draft for you to edit. Nothing is published automatically.
 
 ---
 

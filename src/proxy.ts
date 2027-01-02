@@ -8,6 +8,7 @@ const RESERVED_PREFIXES = [
   "/s/",
   "/_next",
   "/favicon.ico",
+  "/sp-monitor.js",
 ];
 
 function getPrimaryHost(): string | null {

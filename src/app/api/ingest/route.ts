@@ -7,6 +7,7 @@ import {
   normalizeEvents,
   parsePayload,
   readBodyCapped,
+  sourceBucket,
 } from "@/lib/monitoring-core";
 
 // Public, cross-origin and cookie-free: the API key is the only credential.
@@ -69,7 +70,8 @@ export async function POST(request: Request) {
     }
 
     const events = normalizeEvents(parsed.payload);
-    await ingestEvents(project, events, clampTotal(parsed.payload));
+    const source = await sourceBucket(request.headers.get("cf-connecting-ip"), project.id);
+    await ingestEvents(project, events, clampTotal(parsed.payload), source);
 
     // First request of a rate window: at most once a minute per project.
     if (project.rateCount === 1) {

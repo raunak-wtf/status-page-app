@@ -373,6 +373,7 @@ export const errorGroups = pgTable(
       .notNull()
       .references(() => errorProjects.id, { onDelete: "cascade" }),
     fingerprint: text("fingerprint").notNull(),
+    source: text("source").notNull().default(""), // hashed sender bucket, see sourceBucket
     kind: text("kind").notNull().default("error"), // error | request
     level: text("level").notNull().default("error"),
     message: text("message").notNull(),

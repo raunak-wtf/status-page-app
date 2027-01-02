@@ -13,6 +13,8 @@ export const LIMITS = {
   groupsPerProject: 500,
   // Share of the cap that ignored and repeated issues cannot be evicted from.
   protectedGroups: 400,
+  // Most of that share one sender's repeated issues can take.
+  protectedPerSource: 100,
   eventsPerGroup: 100,
   retentionDays: 30,
   maxEventAgeMs: 24 * 60 * 60 * 1000,
@@ -310,6 +312,38 @@ export function fingerprint(event: NormalizedEvent): Promise<string> {
         ]
       : [event.kind, normalizeVolatile(event.message), topFrame(event.stack)];
   return sha256Hex(parts.join("\n"));
+}
+
+/** IPv4 as is (also when IPv4-mapped), IPv6 reduced to its /64. */
+function ipPrefix(ip: string): string {
+  let address = ip.trim().toLowerCase().split("%")[0];
+  if (!address.includes(":")) return address;
+  const v4 = address.match(/(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (v4) {
+    const [a, b, c, d] = v4.slice(1).map(Number);
+    address =
+      address.slice(0, v4.index) +
+      `${((a << 8) | b).toString(16)}:${((c << 8) | d).toString(16)}`;
+  }
+  const [head, tail] = address.split("::");
+  const left = head ? head.split(":") : [];
+  const right = tail ? tail.split(":") : [];
+  const zeros =
+    tail === undefined ? [] : Array<string>(Math.max(0, 8 - left.length - right.length)).fill("0");
+  const groups = [...left, ...zeros, ...right].map((group) => parseInt(group, 16) || 0);
+  if (groups.slice(0, 5).every((g) => g === 0) && groups[5] === 0xffff) {
+    return [groups[6] >> 8, groups[6] & 255, groups[7] >> 8, groups[7] & 255].join(".");
+  }
+  return groups.slice(0, 4).map((g) => g.toString(16)).join(":");
+}
+
+/**
+ * Groups senders for fair eviction. Only 16 bits of the hash are kept, so each
+ * value matches a huge number of addresses and cannot be traced back to one.
+ */
+export async function sourceBucket(ip: string | null, projectId: string): Promise<string> {
+  if (!ip) return "";
+  return (await sha256Hex(`${projectId}\n${ipPrefix(ip)}`)).slice(0, 4);
 }
 
 export function generateApiKey(): string {

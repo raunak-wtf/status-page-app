@@ -14,6 +14,7 @@ import {
   sanitizeUrl,
   scrubText,
   sha256Hex,
+  sourceBucket,
 } from "../src/lib/monitoring-core.ts";
 
 const now = new Date("2026-03-10T12:30:00Z");
@@ -190,4 +191,19 @@ test("failure rate and chart series", () => {
 test("incident draft title carries no error details", () => {
   assert.equal(incidentDraftTitle("error", "API"), "Elevated errors affecting API");
   assert.equal(incidentDraftTitle("request"), "Failing requests");
+});
+
+test("source bucket groups senders without storing addresses", async () => {
+  const bucket = (ip: string | null, project = "epj_1") => sourceBucket(ip, project);
+  assert.equal(await bucket(null), "");
+  assert.equal(await bucket(""), "");
+  assert.match(await bucket("203.0.113.7"), /^[0-9a-f]{4}$/);
+  assert.notEqual(await bucket("203.0.113.7"), await bucket("203.0.113.8"));
+  assert.notEqual(await bucket("203.0.113.7"), await bucket("203.0.113.7", "epj_2"));
+  assert.equal(await bucket("::ffff:203.0.113.7"), await bucket("203.0.113.7"));
+  assert.equal(await bucket("0:0:0:0:0:FFFF:cb00:7107"), await bucket("203.0.113.7"));
+  // Same /64, however it is written.
+  assert.equal(await bucket("2001:db8::1"), await bucket("2001:0DB8:0:0:ffff:ffff:ffff:ffff"));
+  assert.equal(await bucket("2001:db8:1:2::"), await bucket("2001:db8:1:2:3:4:5:6"));
+  assert.notEqual(await bucket("2001:db8:1:2::1"), await bucket("2001:db8:1:3::1"));
 });

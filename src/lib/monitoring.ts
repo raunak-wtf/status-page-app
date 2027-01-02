@@ -78,24 +78,43 @@ async function recordStats(
 }
 
 /**
- * Over the group cap, keeps the oldest ignored and repeated groups (ignored
- * first), then fills up by recency. Junk sent with a copied key is always newer,
- * so it cannot push established issues out, and new errors still get a slot.
+ * Over the group cap, shares the room fairly between senders (`source`), so a
+ * flood from one address mostly displaces its own groups.
+ *
+ * 1. Protected, up to `protectedGroups`: ignored groups, then the oldest repeated
+ *    groups, taken from each source in turn, at most `protectedPerSource` each.
+ *    `count` comes from the client, so repetition alone earns no more than that.
+ * 2. Everything else: every source's Nth group (protected ones count first, then
+ *    the most recently seen) is kept before any source's N+1th.
+ *
+ * Someone sending from many addresses can still displace issues.
  * Occurrences of evicted groups go with them (cascade).
  */
 export async function evictGroups(projectId: string): Promise<void> {
   await getDb().execute(sql`
     delete from error_groups where id in (
       select id from (
-        select id, last_seen_at,
-          (status = 'ignored' or count > 1) as established,
-          row_number() over (
-            partition by (status = 'ignored' or count > 1)
-            order by (status = 'ignored') desc, first_seen_at, id
-          ) as position
-        from error_groups where project_id = ${projectId}
+        select *, row_number() over (
+          partition by source order by protected desc, last_seen_at desc, id
+        ) as source_rank
+        from (
+          select *, established and (ignored or age_rank <= ${LIMITS.protectedPerSource})
+            and row_number() over (
+              partition by established order by ignored desc, age_rank, first_seen_at, id
+            ) <= ${LIMITS.protectedGroups} as protected
+          from (
+            select id, source, first_seen_at, last_seen_at,
+              status = 'ignored' as ignored,
+              (status = 'ignored' or count > 1) as established,
+              row_number() over (
+                partition by source, (status = 'ignored' or count > 1)
+                order by (status = 'ignored') desc, first_seen_at, id
+              ) as age_rank
+            from error_groups where project_id = ${projectId}
+          ) aged
+        ) marked
       ) ranked
-      order by (established and position <= ${LIMITS.protectedGroups}) desc, last_seen_at desc, id
+      order by protected desc, source_rank, last_seen_at desc, id
       offset ${LIMITS.groupsPerProject}
     )`);
 }
@@ -104,7 +123,8 @@ export async function evictGroups(projectId: string): Promise<void> {
 export async function ingestEvents(
   project: { id: string; statusPageId: string },
   events: NormalizedEvent[],
-  totalRequests: number
+  totalRequests: number,
+  source: string
 ): Promise<void> {
   const db = getDb();
   await recordStats(project.id, events, totalRequests);
@@ -138,6 +158,7 @@ export async function ingestEvents(
         statusPageId: project.statusPageId,
         projectId: project.id,
         fingerprint: key,
+        source, // not updated on conflict: a group stays with its first sender
         firstSeenAt: first,
         lastSeenAt: occurredAt,
       }))

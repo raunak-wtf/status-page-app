@@ -119,13 +119,16 @@ export async function readBodyCapped(
 // quadratic backtracking.
 
 // A query or fragment runs to whitespace or a quote, but keeps a stack frame's :line:column.
-// encodeURIComponent leaves apostrophes, so one only ends the query if nothing follows it.
-const QUOTE_END = String.raw`'(?![^\s"'<>),;\]}])`;
-const QUERY_TAIL = String.raw`(?:[^\s"'<>]|'(?=[^\s"'<>),;\]}]))*?(?=(?::\d{1,10}){1,2}(?:[)\s"']|$)|[\s"<>]|${QUOTE_END}|$)`;
+// encodeURIComponent leaves apostrophes and parentheses, so an apostrophe does not end the
+// query while another &name= still follows it.
+const QUOTE_END = String.raw`'(?![^\s"'<>),;\]}])(?![^\s"<>]{0,2000}&[\w.%[\]-]{0,100}=)`;
+const QUERY_TAIL = String.raw`(?:[^\s"'<>]|(?!${QUOTE_END})')*?(?=(?::\d{1,10}){1,2}(?:[)\s"']|$)|[\s"<>]|${QUOTE_END}|$)`;
 const PASSWORD_KEYS = "password|passwd|pwd|passphrase|secret";
 const TOKEN_KEYS = "token|api[_-]?key|apikey|session(?:[_-]?id)?";
 // The key name, an optional closing quote (possibly escaped, as in stringified JSON) and the separator.
 const SEPARATOR = String.raw`\\{0,7}["']?\s{0,5}[:=]\s{0,5}`;
+// What has to follow a bracket for it to hold a value, so "Unexpected token: [ in JSON" stays.
+const CONTENT = String.raw`(?=\s{0,20}(?:\\{0,7}["']|[\[{]|[\w.~+/=-]{6}))`;
 
 const REDACTIONS: [RegExp, string][] = [
   // Header style values can hold several words and semicolons: drop the whole line.
@@ -140,6 +143,14 @@ const REDACTIONS: [RegExp, string][] = [
   [/\b([a-z][a-z0-9+.-]{1,20}:\/\/)[^\s/@]{1,200}@/gi, "$1[redacted]@"],
   [/\beyJ[\w-]{5,2000}\.[\w-]{1,4000}\.[\w-]{0,1000}/g, "[redacted]"],
   [/\b(bearer|basic)\s+[\w.~+/=-]{8,}/gi, "$1 [redacted]"],
+  // Arrays and objects: drop from the bracket through the line on which it first closes.
+  [
+    new RegExp(
+      String.raw`((?:${PASSWORD_KEYS}|${TOKEN_KEYS})s?${SEPARATOR})(?:\[(?!redacted\])${CONTENT}[^\]]{0,2000}|\{${CONTENT}[^}]{0,2000})[^\r\n]*`,
+      "gi"
+    ),
+    "$1[redacted]",
+  ],
   // Escaped quotes: the value ends at a quote escaped to the same depth.
   [
     new RegExp(
@@ -166,7 +177,7 @@ const REDACTIONS: [RegExp, string][] = [
   ],
   [
     new RegExp(
-      String.raw`((?:${TOKEN_KEYS})${SEPARATOR})(?!bearer\b|basic\b|\\{1,7}["']|\[redacted\])[^\s"',;&}]{1,500}`,
+      String.raw`((?:${TOKEN_KEYS})${SEPARATOR})(?!bearer\b|basic\b|\\{1,7}["']|\[redacted\])[^\s"',;&}]{2,}`,
       "gi"
     ),
     "$1[redacted]",
@@ -179,27 +190,44 @@ const REDACTIONS: [RegExp, string][] = [
 
 const PATH_SEGMENT = /\/([A-Za-z0-9_~=-]{16,500})(?=[/\s?#:;)\]}<>"',]|\.(?![A-Za-z0-9])|$)/g;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// A segment of 8 or more characters after these is a token, unless it is lowercase words.
+const SENSITIVE_SEGMENT =
+  /(?<=\/(?:reset|password|reset[-_]password|password[-_]reset|verify|verify[-_]email|invite|invitation|token|magic|magic[-_]link|confirm|unsubscribe|activate)\/)[A-Za-z0-9_~=%+-]{8,500}(?=[/\s?#:;)\]}<>"',]|\.(?![A-Za-z0-9])|$)/gi;
+const SLUG = /^[a-z]+(?:[-_][a-z]+)*$/;
 
 /**
- * Random base64 changes character class far more often than a slug does.
- * Capitalised words are not counted as a change.
+ * True for camelCase or Capitalised names: at least half of the characters are in years or in
+ * words of three or more letters with a vowel, and the pieces are long. Random base64 breaks
+ * into pieces of about two characters.
  */
-function looksRandom(segment: string): boolean {
-  const s = segment.replace(/[-_~=]/g, "");
-  if (s.length < 18 || !/[a-z]/.test(s) || !/[A-Z]/.test(s) || !/\d/.test(s)) return false;
-  const changes = s.match(/[a-z](?=[A-Z0-9])|[A-Z](?=\d)|\d(?=[A-Za-z])/g)?.length ?? 0;
-  return changes / (s.length - 1) >= 0.35;
+function isWords(value: string): boolean {
+  if (!/[a-z]/.test(value) || !/[A-Z]/.test(value)) return false;
+  const pieces = value.match(/[A-Z]?[a-z]+|[A-Z]+(?![a-z])|\d+/g) ?? [];
+  const length = value.replace(/[^A-Za-z0-9]/g, "").length;
+  let inWords = 0;
+  for (const piece of pieces) {
+    const word = piece.length >= 3 && /[a-z]/.test(piece) && /[aeiouy]/i.test(piece);
+    if (word || /^\d{4}$/.test(piece)) {
+      inWords += piece.length;
+    }
+  }
+  return inWords * 2 >= length && length >= pieces.length * 2.6;
 }
 
 /** Tells random ids and tokens in a path apart from readable slugs. */
 function isOpaque(segment: string): boolean {
-  return (
-    UUID.test(segment) ||
-    looksRandom(segment) ||
-    segment
-      .split(/[-_]/)
-      .some((part) => part.length >= 32 || (part.length >= 12 && /\d/.test(part) && /[a-z]/i.test(part)))
-  );
+  if (UUID.test(segment)) return true;
+  // Mixed case without recognisable words.
+  if (segment.length >= 16 && /[a-z]/.test(segment) && /[A-Z]/.test(segment) && !isWords(segment)) {
+    return true;
+  }
+  return segment
+    .split(/[-_]/)
+    .some(
+      (part) =>
+        (part.length >= 32 || (part.length >= 12 && /\d/.test(part) && /[a-z]/i.test(part))) &&
+        !isWords(part)
+    );
 }
 
 export function scrubText(value: string | undefined, max: number): string {
@@ -209,6 +237,7 @@ export function scrubText(value: string | undefined, max: number): string {
   for (const [pattern, replacement] of REDACTIONS) {
     text = text.replace(pattern, replacement);
   }
+  text = text.replace(SENSITIVE_SEGMENT, (segment) => (SLUG.test(segment) ? segment : "[redacted]"));
   text = text.replace(PATH_SEGMENT, (match, segment: string) =>
     isOpaque(segment) ? "/[redacted]" : match
   );

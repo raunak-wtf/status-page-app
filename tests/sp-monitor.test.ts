@@ -161,6 +161,46 @@ test("a refused beacon falls back to a request without keepalive", async () => {
   window.StatusMonitor.close();
 });
 
+test("beforeSend can edit or drop events and never sends them unedited", async () => {
+  const { window, sent } = browser();
+  window.StatusMonitor.close();
+  window.StatusMonitor.init({
+    key: "spm_test",
+    endpoint: ENDPOINT,
+    beforeSend: (event: any) => {
+      const what = event.message;
+      if (what.includes("drop")) return null;
+      if (what.includes("forgot")) return undefined;
+      if (what.includes("async")) return Promise.reject(new Error("no"));
+      if (what.includes("circular")) return Object.assign(event, { self: event });
+      if (what.includes("throws")) {
+        event.message = "half edited FAKE-SECRET";
+        throw new Error("hook failed");
+      }
+      window.StatusMonitor.captureError("from inside the hook FAKE-SECRET");
+      delete event.stack;
+      event.message = what.replace("FAKE-SECRET", "***");
+      return event;
+    },
+  });
+  for (const kind of ["drop", "forgot", "async", "circular", "throws", "keep", "keep"]) {
+    assert.doesNotThrow(() => window.StatusMonitor.captureError(new Error(`${kind} FAKE-SECRET`)));
+  }
+  await window.fetch("/broken");
+  await window.StatusMonitor.flush();
+
+  assert.ok(!JSON.stringify(sent).includes("FAKE-SECRET"), JSON.stringify(sent));
+  assert.deepEqual(
+    sent[0].events.map((e: any) => [e.type, e.count, "stack" in e]),
+    [
+      ["error", 2, false],
+      ["request", 1, false],
+    ]
+  );
+  assert.equal(sent[0].events[0].message, "Error: keep ***");
+  window.StatusMonitor.close();
+});
+
 test("never throws into the host app", async () => {
   const { window } = browser();
   const hostile = {

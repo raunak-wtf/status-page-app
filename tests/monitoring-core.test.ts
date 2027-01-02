@@ -89,6 +89,67 @@ test("scrubs stringified JSON, base64url path tokens and apostrophe queries", ()
   }
 });
 
+test("scrubs queries with quoted lists, token arrays and objects", () => {
+  const cases = [
+    "GET /s?ids=('a')&code=SECRET failed",
+    "GET /s?ids=('a'),('b')&code=SECRET",
+    '{"token":["SECRET"]}',
+    '{"token":["first","SECRET"]}',
+    '{"tokens":["first","SECRET"]}',
+    '{"password":["a]b","SECRET"]}',
+    '{"secret":[\n  "first",\n  "SECRET"\n]}',
+    '{"token":{"value":"SECRET"}}',
+    String.raw`{\"token\":[\"first\",\"SECRET\"]}`,
+    String.raw`{"body":"{\"secret\":[\"SECRET\"]}"}`,
+    `token=${"a".repeat(600)}SECRET`,
+  ];
+  for (const input of cases) {
+    const out = scrubText(input, 2000);
+    assert.ok(!out.includes("SECRET"), `${input} leaked: ${out}`);
+  }
+  assert.equal(scrubText("fetch('/s?a=1').then failed", 500), "fetch('/s').then failed");
+});
+
+test("keeps the character in parser errors", () => {
+  for (const safe of [
+    "Unexpected token: < in JSON at position 0",
+    "Unexpected token: { in JSON",
+    "Unexpected token: [ in JSON at position 0",
+  ]) {
+    assert.equal(scrubText(safe, 500), safe);
+  }
+});
+
+test("redacts random path tokens and tokens after sensitive routes", () => {
+  const cases = [
+    // Random base64url that has no digit or few changes of character class.
+    "/d/qHkTzRwLmNpXsVbYcJdF",
+    "/d/aB-cDe_FgH-iJkLm_NoPq",
+    "/reset/abcd1234efgh",
+    "/reset-password/QWERTYUIOPASDFGH",
+    "/verify/Abcdefghijkl",
+    "/invite/x7k2m9qa",
+    "/magic/zzzzZZZZzzzz/next",
+    "/unsubscribe/user%40host",
+    "/activate/AAAA1111",
+  ];
+  for (const input of cases) {
+    assert.match(scrubText(input, 500), /^\/[a-z-]+\/\[redacted\](\/next)?$/, input);
+  }
+  for (const safe of [
+    "/token/refresh",
+    "/verify/email-address",
+    "/reset/password-instructions",
+    "/api/getUserAccountSettingsById",
+    "/x/XMLHttpRequestAPIDocs",
+    "/x/createPaymentIntentV2",
+    "/assets/Inter-SemiBoldItalic.woff2",
+    "/confirm/index.html",
+  ]) {
+    assert.equal(scrubText(safe, 500), safe);
+  }
+});
+
 test("one invalid field does not reject the batch", () => {
   const out = events({
     release: 12,
@@ -102,7 +163,7 @@ test("one invalid field does not reject the batch", () => {
 
 test("scrubbing long hostile input stays fast and capped", () => {
   const started = performance.now();
-  for (const input of ["a".repeat(100_000), "eyJaaaaa".repeat(10_000), "a.".repeat(50_000), "/".repeat(100_000), 'password="'.repeat(10_000), "?a=:1".repeat(10_000)]) {
+  for (const input of ["a".repeat(100_000), "eyJaaaaa".repeat(10_000), "a.".repeat(50_000), "/".repeat(100_000), 'password="'.repeat(10_000), "?a=:1".repeat(10_000), "token:[".repeat(10_000), "?a='".repeat(10_000) + ")".repeat(10_000), "/reset/".repeat(10_000)]) {
     assert.ok(scrubText(input, LIMITS.stack).length <= LIMITS.stack);
   }
   assert.ok(performance.now() - started < 2000);

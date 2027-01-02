@@ -96,6 +96,24 @@ monitor.captureError(new Error("payment failed"));
 
 The client records uncaught errors, unhandled rejections, and `fetch` (and in browsers `XMLHttpRequest`) calls that fail on the network or return 500 or higher. It counts all requests it sees so the tab can show a failure rate. It does not capture requests made with Node's `http` module.
 
+To remove data before it leaves the browser or server, pass `beforeSend` to `init`. Change the event and return it, or return `null` to drop it. In the browser, load the script without `data-key` and call `init` yourself:
+
+```html
+<script src="https://status.example.com/sp-monitor.js"></script>
+<script>
+  StatusMonitor.init({
+    key: "spm_...",
+    beforeSend: function (event) {
+      if (event.url.indexOf("/account/") !== -1) return null;
+      delete event.stack;
+      return event;
+    }
+  });
+</script>
+```
+
+The hook gets each error and failed request with `message`, `url` and, for errors, `stack`. It must be synchronous. If it throws or does not return an object, the event is dropped.
+
 Any other stack can call the API directly:
 
 ```bash
@@ -104,7 +122,7 @@ curl -X POST https://status.example.com/api/ingest \
   -d '{"events":[{"type":"request","method":"GET","url":"/api/cart","statusCode":502}],"requests":{"total":100}}'
 ```
 
-Limits: 64 KB and 30 events per call, 300 calls per minute per key, 120 per minute per IP address (a Workers rate limit binding in `wrangler.jsonc`), 500 distinct issues per project. Beyond that, room is shared between senders (grouped by a short hash of the IP address, or IPv6 /64; no address is stored), so a flood from one address mostly displaces its own issues. Ignored issues and up to 100 repeated issues per sender (400 in total) are protected. Someone sending from many addresses can still push other issues out. The last 100 occurrences of an issue are kept. Data older than 30 days is deleted (ignored issues are kept). Anyone can copy a browser key and send junk with it; revoke the key if that happens, and clear the junk with **Delete one-off** (keeps repeated issues) or **Delete all** on the Errors tab. Query strings are removed from URLs and common secrets and email addresses are redacted, but do not put personal data in error messages.
+Limits: 64 KB and 30 events per call, 300 calls per minute per key, 120 per minute per IP address (a Workers rate limit binding in `wrangler.jsonc`), 500 distinct issues per project. Beyond that, room is shared between senders (grouped by a short hash of the IP address, or IPv6 /64; no address is stored), so a flood from one address mostly displaces its own issues. Ignored issues and up to 100 repeated issues per sender (400 in total) are protected. Someone sending from many addresses can still push other issues out. The last 100 occurrences of an issue are kept. Data older than 30 days is deleted (ignored issues are kept). Anyone can copy a browser key and send junk with it; revoke the key if that happens, and clear the junk with **Delete one-off** (keeps repeated issues) or **Delete all** on the Errors tab. Query strings are removed from URLs, and the server redacts common secrets, email addresses and random-looking path segments. This is pattern matching on a best-effort basis and some secrets will get through, so do not put secrets or personal data in error messages or URL paths, and use `beforeSend` for anything that must never be sent.
 
 From an issue, **Create incident** opens a draft for you to edit. Nothing is published automatically.
 

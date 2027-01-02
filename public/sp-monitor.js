@@ -2,6 +2,7 @@
  * sp-monitor: error and failed-request reporting for your status page.
  * Browser: <script src="https://STATUS_HOST/sp-monitor.js" data-key="spm_..."></script>
  * Node 18+: require("./sp-monitor.js").init({ key: "spm_...", endpoint: "https://STATUS_HOST/api/ingest" })
+ * init() also takes beforeSend(event): change and return the event, or return null to drop it.
  * No dependencies. It must never throw into, or change the behavior of, the host app.
  */
 (function (root) {
@@ -54,7 +55,33 @@
     return root.TextEncoder ? new root.TextEncoder().encode(value).length : value.length * 3;
   }
 
+  /**
+   * Lets the app edit or drop an event. Anything but a plain, serializable result
+   * drops it, so a broken hook never sends unedited data.
+   */
+  function applyBeforeSend(event) {
+    var hook = state.beforeSend;
+    if (hook === undefined) return event;
+    if (state.inHook) return null; // an error captured by the hook itself
+    state.inHook = true;
+    var current = state;
+    try {
+      var result = hook(event);
+      if (result && typeof result.then === "function") {
+        result.then(function () {}, function () {}); // async hooks are not supported
+        return null;
+      }
+      return result && typeof result === "object" ? JSON.parse(JSON.stringify(result)) : null;
+    } catch (e) {
+      return null;
+    } finally {
+      current.inHook = false;
+    }
+  }
+
   function enqueue(event) {
+    event = applyBeforeSend(event);
+    if (!event || !state) return;
     event.timestamp = Date.now();
     var signature = [event.type, event.message, event.method, event.statusCode, event.url, event.stack].join("|");
     for (var i = 0; i < state.queue.length; i++) {
@@ -356,6 +383,8 @@
         environment: options.environment,
         release: options.release,
         include4xx: !!options.include4xx,
+        beforeSend: options.beforeSend,
+        inHook: false,
         fetch: root.fetch,
         queue: [],
         total: 0,

@@ -63,6 +63,8 @@
 
 ## Integrations and Site Monitoring
 
+**Upgrading an existing install:** these features add new tables. Run `npm run db:push` against your database before deploying, and check that the statements it proposes only create tables and indexes.
+
 ### Telegram and Slack
 
 Open a status page, then **Settings > Integrations**. Updates are posted when "notify subscribers" is on.
@@ -102,7 +104,7 @@ curl -X POST https://status.example.com/api/ingest \
   -d '{"events":[{"type":"request","method":"GET","url":"/api/cart","statusCode":502}],"requests":{"total":100}}'
 ```
 
-Limits: 64 KB and 30 events per call, 300 calls per minute per key, 500 distinct issues per project. The last 100 occurrences of an issue are kept. Data older than 30 days is deleted (ignored issues are kept). Query strings are removed from URLs and common secrets and email addresses are redacted, but do not put personal data in error messages.
+Limits: 64 KB and 30 events per call, 300 calls per minute per key, 120 per minute per IP address (a Workers rate limit binding in `wrangler.jsonc`), 500 distinct issues per project (beyond that the least recently seen are removed). The last 100 occurrences of an issue are kept. Data older than 30 days is deleted (ignored issues are kept). Anyone can copy a browser key and send junk with it; revoke the key if that happens, and clear the junk with **Delete all** on the Errors tab. Query strings are removed from URLs and common secrets and email addresses are redacted, but do not put personal data in error messages.
 
 From an issue, **Create incident** opens a draft for you to edit. Nothing is published automatically.
 

@@ -10,6 +10,9 @@
   var MAX_QUEUE = 100;
   var MAX_BATCH = 30;
   var MAX_BYTES = 60000;
+  // Browsers allow 64 KiB of keepalive bodies in flight, shared with the host app.
+  var KEEPALIVE_BYTES = 32000;
+  var KEEPALIVE_UNLOAD_BYTES = 60000;
   var SEND_DELAY = 10000;
   var TOTALS_DELAY = 30000;
 
@@ -115,7 +118,7 @@
     return Promise.all(sends).then(function () {});
   }
 
-  function send(body) {
+  function send(body, keepaliveLimit) {
     var ignore = function () {};
     try {
       // text/plain keeps this a simple request, with no CORS preflight.
@@ -125,10 +128,20 @@
         body: body,
         credentials: "omit"
       };
-      if (!isNode) options.keepalive = true;
+      var current = state;
+      var size = byteLength(body);
+      // Over the limit the request still goes out, it just cannot outlive the page.
+      if (!isNode && current.inFlight + size <= (keepaliveLimit || KEEPALIVE_BYTES)) {
+        options.keepalive = true;
+        current.inFlight += size;
+        ignore = function () {
+          current.inFlight -= size;
+        };
+      }
       if (root.AbortSignal && root.AbortSignal.timeout) options.signal = root.AbortSignal.timeout(5000);
       return state.fetch.call(root, state.endpoint, options).then(ignore, ignore);
     } catch (e) {
+      ignore();
       return Promise.resolve();
     }
   }
@@ -139,7 +152,7 @@
     var tries = 0;
     while (tries++ < 4 && (body = takeBatch())) {
       var beacon = root.navigator && root.navigator.sendBeacon;
-      if (!beacon || !root.navigator.sendBeacon(state.endpoint, body)) send(body);
+      if (!beacon || !root.navigator.sendBeacon(state.endpoint, body)) send(body, KEEPALIVE_UNLOAD_BYTES);
     }
   }
 
@@ -202,7 +215,9 @@
     var wrapped = function (input, init) {
       var context = this === undefined ? root : this;
       var request = null;
+      var signal = null;
       try {
+        signal = (init && init.signal) || (input && input.signal);
         var url = typeof input === "string" || !input.url ? String(input) : input.url;
         if (state && !isOwn(url)) {
           request = { url: url, method: (init && init.method) || (input && input.method) || "GET" };
@@ -219,7 +234,12 @@
         },
         function (error) {
           // Cancelled by the app itself: not a failure.
-          if (!error || error.name !== "AbortError") safe(recordRequest)(request.method, request.url, 0, error);
+          // abort(reason) rejects with the reason, so ask the signal too. Timeouts still count.
+          var timedOut =
+            (error && error.name === "TimeoutError") ||
+            (signal && signal.reason && signal.reason.name === "TimeoutError");
+          var cancelled = (error && error.name === "AbortError") || (signal && signal.aborted && !timedOut);
+          if (!cancelled) safe(recordRequest)(request.method, request.url, 0, error);
           throw error;
         }
       );
@@ -332,6 +352,7 @@
         fetch: root.fetch,
         queue: [],
         total: 0,
+        inFlight: 0,
         timer: null,
         due: 0,
         undo: []

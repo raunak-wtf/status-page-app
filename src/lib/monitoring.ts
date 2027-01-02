@@ -1,5 +1,5 @@
 /** Database side of site monitoring. neon-http: every write is a single atomic statement. */
-import { and, eq, inArray, isNull, lt, ne, sql } from "drizzle-orm";
+import { and, eq, isNull, lt, ne, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { errorEvents, errorGroups, errorProjects, errorStats } from "@/db/schema";
 import {
@@ -77,15 +77,18 @@ async function recordStats(
     });
 }
 
-/** Stores a batch. Returns how many events were dropped by the group cap. */
+/**
+ * Stores a batch. Over the group cap, the least recently seen groups are evicted
+ * so that junk cannot block new errors.
+ */
 export async function ingestEvents(
   project: { id: string; statusPageId: string },
   events: NormalizedEvent[],
   totalRequests: number
-): Promise<number> {
+): Promise<void> {
   const db = getDb();
   await recordStats(project.id, events, totalRequests);
-  if (events.length === 0) return 0;
+  if (events.length === 0) return;
 
   const keyed = await Promise.all(
     events.map(async (event) => ({ event, key: await fingerprint(event) }))
@@ -106,29 +109,10 @@ export async function ingestEvents(
     });
   }
 
-  const existing = await db
-    .select({ fingerprint: errorGroups.fingerprint })
-    .from(errorGroups)
-    .where(
-      and(
-        eq(errorGroups.projectId, project.id),
-        inArray(errorGroups.fingerprint, [...batch.keys()])
-      )
-    );
-  const known = new Set(existing.map((row) => row.fingerprint));
-  const [{ total }] = await db
-    .select({ total: sql<number>`count(*)::int` })
-    .from(errorGroups)
-    .where(eq(errorGroups.projectId, project.id));
-  let room = LIMITS.groupsPerProject - total;
-  const accepted = [...batch].filter(([key]) => known.has(key) || room-- > 0);
-  const dropped = batch.size - accepted.length;
-  if (accepted.length === 0) return events.length;
-
   const groups = await db
     .insert(errorGroups)
     .values(
-      accepted.map(([key, { first, occurredAt, ...event }]) => ({
+      Array.from(batch, ([key, { first, occurredAt, ...event }]) => ({
         ...event,
         id: generateId("egr"),
         statusPageId: project.statusPageId,
@@ -157,11 +141,9 @@ export async function ingestEvents(
     .returning({ id: errorGroups.id, fingerprint: errorGroups.fingerprint });
 
   const groupIds = new Map(groups.map((g) => [g.fingerprint, g.id]));
-  const rows = keyed.flatMap(({ event, key }) => {
-    const groupId = groupIds.get(key);
-    if (!groupId) return [];
+  const rows = keyed.map(({ event, key }) => {
     const { kind: _kind, level: _level, ...details } = event;
-    return [{ ...details, id: generateId("eev"), groupId }];
+    return { ...details, id: generateId("eev"), groupId: groupIds.get(key)! };
   });
   await db.insert(errorEvents).values(rows);
 
@@ -177,7 +159,12 @@ export async function ingestEvents(
       ) ranked where position > ${LIMITS.eventsPerGroup}
     )`);
 
-  return dropped;
+  // Occurrences of evicted groups go with them (cascade).
+  await db.execute(sql`
+    delete from error_groups where id in (
+      select id from error_groups where project_id = ${project.id}
+      order by last_seen_at desc, id offset ${LIMITS.groupsPerProject}
+    )`);
 }
 
 /** Deletes data past retention, for one project or for all of them. */

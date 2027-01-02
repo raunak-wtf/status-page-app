@@ -26,7 +26,7 @@ function events(input: unknown) {
 
 test("scrubs secrets, emails and query strings from text", () => {
   const out = scrubText(
-    "user jane.doe@example.com password=hunter2 Authorization: Bearer abc.def.ghij " +
+    "user jane.doe@example.com password=hunter2\nAuthorization: Bearer abc.def.ghij\n" +
       "at https://x.io/a.js?token=zzz:1:2 db postgres://u:pw@host/db key spm_0123456789abcdef0123",
     500
   );
@@ -36,9 +36,48 @@ test("scrubs secrets, emails and query strings from text", () => {
   assert.match(out, /a\.js:1:2/);
 });
 
+test("scrubs headers, multi word passwords, URL queries and path tokens", () => {
+  const cases: [string, string][] = [
+    ["Authorization: Token abcdef1234567890", "abcdef"],
+    ["Cookie: a=111aaa; sid=222bbbSECRET", "222bbb"],
+    ['{"cookie":"a=1; sid=SECRET"}', "SECRET"],
+    ["GET https://x.io/cb?next=https://y.io&code=SECRET failed", "SECRET"],
+    ["/api/reset?token=abc123&code=SECRET2", "SECRET2"],
+    ["redirect to reset?code=SECRET3", "SECRET3"],
+    ['{"password":"my secret pass"}', "secret pass"],
+    ['{"password":"a\\"b SECRET"}', "SECRET"],
+    ["password: correct horse battery", "battery"],
+    ["/reset-password/9f8a7b6c5d4e3f2a1b0c", "9f8a7b6c"],
+    ["/invite/123e4567-e89b-12d3-a456-426614174000/accept", "426614174000"],
+  ];
+  for (const [input, secret] of cases) {
+    const out = scrubText(input, 500);
+    assert.ok(!out.includes(secret), `${secret} leaked: ${out}`);
+  }
+  assert.equal(
+    sanitizeUrl("https://x.io/reset-password/9f8a7b6c5d4e3f2a1b0c"),
+    "https://x.io/reset-password/[redacted]"
+  );
+  for (const safe of ["/blog/announcing-our-2024-roadmap", "at f (https://x.io/assets/app.js:10:5)"]) {
+    assert.equal(scrubText(safe, 500), safe);
+  }
+  assert.equal(scrubText("at f (https://x.io/a.js?v=3:10:5)", 500), "at f (https://x.io/a.js:10:5)");
+});
+
+test("one invalid field does not reject the batch", () => {
+  const out = events({
+    release: 12,
+    events: [{ message: "a", level: "warn" }, { message: "b", level: "nope", count: "x", url: {} }],
+  });
+  assert.deepEqual(
+    out.map((e) => [e.level, e.release, e.count, e.url]),
+    [["warning", "12", 1, ""], ["error", "12", 1, ""]]
+  );
+});
+
 test("scrubbing long hostile input stays fast and capped", () => {
   const started = performance.now();
-  for (const input of ["a".repeat(100_000), "eyJaaaaa".repeat(10_000), "a.".repeat(50_000)]) {
+  for (const input of ["a".repeat(100_000), "eyJaaaaa".repeat(10_000), "a.".repeat(50_000), "/".repeat(100_000), 'password="'.repeat(10_000), "?a=:1".repeat(10_000)]) {
     assert.ok(scrubText(input, LIMITS.stack).length <= LIMITS.stack);
   }
   assert.ok(performance.now() - started < 2000);

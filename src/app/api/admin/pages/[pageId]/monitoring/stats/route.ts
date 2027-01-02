@@ -20,9 +20,9 @@ export async function GET(
   const rows = await getDb()
     .select({
       hour: errorStats.hour,
-      errors: sql<number>`sum(${errorStats.errors})::int`,
-      failedRequests: sql<number>`sum(${errorStats.failedRequests})::int`,
-      totalRequests: sql<number>`sum(${errorStats.totalRequests})::int`,
+      errors: sql<number>`sum(${errorStats.errors})::float8`,
+      failedRequests: sql<number>`sum(${errorStats.failedRequests})::float8`,
+      totalRequests: sql<number>`sum(${errorStats.totalRequests})::float8`,
     })
     .from(errorStats)
     .innerJoin(errorProjects, eq(errorStats.projectId, errorProjects.id))

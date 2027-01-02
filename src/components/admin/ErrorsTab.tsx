@@ -136,6 +136,7 @@ export function ErrorsTab({
   const [status, setStatus] = useState<GroupStatus | "">("open");
   const [projects, setProjects] = useState<Project[]>([]);
   const [groups, setGroups] = useState<Group[]>([]);
+  const [truncated, setTruncated] = useState(false);
   const [stats, setStats] = useState<Stats | null>(null);
   const [detail, setDetail] = useState<{ group: Group; events: Occurrence[] } | null>(null);
   const [loading, setLoading] = useState(true);
@@ -153,12 +154,13 @@ export function ErrorsTab({
     try {
       const [p, g, s] = await Promise.all([
         readJson<{ projects: Project[] }>(`${base}/projects`),
-        readJson<{ groups: Group[] }>(`${base}/groups?${query}&status=${status}`),
+        readJson<{ groups: Group[]; truncated: boolean }>(`${base}/groups?${query}&status=${status}`),
         readJson<Stats>(`${base}/stats?${query}`),
       ]);
       if (run !== latestLoad.current) return; // a newer filter won
       setProjects(p.projects);
       setGroups(g.groups);
+      setTruncated(g.truncated);
       setStats(s);
       setLoadError("");
     } catch (err) {
@@ -222,6 +224,27 @@ export function ErrorsTab({
           if (action === "delete" && projectId === project.id) setProjectId("");
           else await load();
           onNotify(action === "revoke" ? "Key revoked" : "Project deleted");
+        } catch (err) {
+          fail(err);
+        }
+      },
+    });
+  }
+
+  function deleteByStatus(target: GroupStatus) {
+    const scope = projectId ? `in ${projectName(projectId)}` : "in all projects";
+    onConfirm({
+      title: `Delete all ${target} issues?`,
+      description: `Every ${target} issue ${scope} and its occurrences are deleted, including those outside the selected time range. Chart totals are kept.`,
+      confirmLabel: "Delete issues",
+      variant: "danger",
+      onConfirm: async () => {
+        try {
+          const query = new URLSearchParams({ status: target, projectId });
+          await readJson(`${base}/groups?${query}`, { method: "DELETE" });
+          setDetail(null);
+          await load();
+          onNotify("Issues deleted");
         } catch (err) {
           fail(err);
         }
@@ -363,6 +386,13 @@ export function ErrorsTab({
       <div className={card}>
         <div className="mb-3 flex items-center justify-between gap-3">
           <h2 className="text-sm font-medium">Issues</h2>
+          <div className="flex gap-2">
+          {status && groups.length > 0 && (
+            <button type="button" className={button} onClick={() => deleteByStatus(status)}>
+              <Trash2 className="h-3.5 w-3.5" />
+              Delete all {status}
+            </button>
+          )}
           <select
             value={status}
             onChange={(e) => setStatus(e.target.value as GroupStatus | "")}
@@ -374,7 +404,13 @@ export function ErrorsTab({
             <option value="ignored">Ignored</option>
             <option value="">All</option>
           </select>
+          </div>
         </div>
+        {truncated && (
+          <p className="mb-2 text-xs text-amber-400">
+            Showing the 100 most recently seen issues. Filter by project or status to see others.
+          </p>
+        )}
         {groups.length === 0 ? (
           <p className="py-6 text-center text-xs text-zinc-500">
             {loading ? "Loading..." : "No issues in this time range."}

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { claimProject, ingestEvents, pruneMonitoringData } from "@/lib/monitoring";
 import {
   LIMITS,
@@ -20,12 +21,31 @@ function reply(body: object, status: number, headers?: Record<string, string>) {
   return NextResponse.json(body, { status, headers: { ...CORS, ...headers } });
 }
 
+/** Per-IP limit from wrangler.jsonc. Allows everything outside Cloudflare. */
+async function withinIpLimit(request: Request): Promise<boolean> {
+  const ip = request.headers.get("cf-connecting-ip");
+  if (!ip) return true;
+  try {
+    const env = getCloudflareContext().env as {
+      INGEST_IP_LIMIT?: { limit(options: { key: string }): Promise<{ success: boolean }> };
+    };
+    return (await env.INGEST_IP_LIMIT?.limit({ key: ip }))?.success ?? true;
+  } catch (err) {
+    console.error("Ingest IP limit unavailable", err);
+    return true;
+  }
+}
+
 export function OPTIONS() {
   return new Response(null, { status: 204, headers: CORS });
 }
 
 export async function POST(request: Request) {
   try {
+    // Checked first, so floods and unknown keys do not reach the database.
+    if (!(await withinIpLimit(request))) {
+      return reply({ error: "Rate limit exceeded" }, 429, { "Retry-After": "60" });
+    }
     const text = await readBodyCapped(request);
     if (text === null) return reply({ error: "Payload too large" }, 413);
 
@@ -49,7 +69,7 @@ export async function POST(request: Request) {
     }
 
     const events = normalizeEvents(parsed.payload);
-    const dropped = await ingestEvents(project, events, clampTotal(parsed.payload));
+    await ingestEvents(project, events, clampTotal(parsed.payload));
 
     // First request of a rate window: at most once a minute per project.
     if (project.rateCount === 1) {
@@ -57,7 +77,7 @@ export async function POST(request: Request) {
         console.error("Monitoring retention failed", err)
       );
     }
-    return reply({ accepted: events.length - dropped, dropped }, 202);
+    return reply({ accepted: events.length }, 202);
   } catch (err) {
     console.error("Ingest failed", err);
     return reply({ error: "Ingest failed" }, 500);

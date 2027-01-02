@@ -26,24 +26,35 @@ export const RANGES = ["24h", "7d", "30d"] as const;
 export type Range = (typeof RANGES)[number];
 export type EventKind = "error" | "request";
 
+// Numbers become text, anything else unusable is ignored.
+const optionalText = z
+  .union([z.string(), z.number().finite().transform(String)])
+  .optional()
+  .catch(undefined);
+
 const eventSchema = z.object({
-  type: z.enum(["error", "request"]).default("error"),
-  level: z.enum(["fatal", "error", "warning"]).default("error"),
-  message: z.string().optional(),
-  stack: z.string().optional(),
-  url: z.string().optional(),
-  method: z.string().optional(),
-  statusCode: z.number().finite().nullish(),
-  environment: z.string().optional(),
-  release: z.string().optional(),
-  timestamp: z.union([z.string(), z.number()]).optional(),
-  count: z.number().finite().optional(),
+  type: z.enum(["error", "request"]).default("error").catch("error"),
+  level: z
+    .preprocess(
+      (v) => (v === "warn" ? "warning" : v),
+      z.enum(["fatal", "error", "warning"]).default("error")
+    )
+    .catch("error"),
+  message: optionalText,
+  stack: optionalText,
+  url: optionalText,
+  method: optionalText,
+  statusCode: z.number().finite().nullish().catch(undefined),
+  environment: optionalText,
+  release: optionalText,
+  timestamp: z.union([z.string(), z.number()]).optional().catch(undefined),
+  count: z.number().finite().optional().catch(undefined),
 });
 
 const payloadSchema = z.object({
   key: z.string().max(100).optional(),
-  environment: z.string().optional(),
-  release: z.string().optional(),
+  environment: optionalText,
+  release: optionalText,
   events: z.array(eventSchema).max(LIMITS.batchEvents).default([]),
   requests: z.object({ total: z.number().finite() }).optional(),
 });
@@ -100,16 +111,50 @@ export async function readBodyCapped(
   return text + decoder.decode();
 }
 
-// Quantifiers are bounded so hostile input cannot cause quadratic backtracking.
+// Quantifiers are bounded, or end the pattern, so hostile input cannot cause
+// quadratic backtracking.
+
+// A query or fragment runs to whitespace or a quote, but keeps a stack frame's :line:column.
+const QUERY_TAIL = String.raw`[^\s"'<>]*?(?=(?::\d{1,10}){1,2}(?:[)\s"']|$)|[\s"'<>]|$)`;
+const PASSWORD_KEYS = "password|passwd|pwd|passphrase|secret";
+const TOKEN_KEYS = "token|api[_-]?key|apikey|session(?:[_-]?id)?";
+// The key name, an optional closing quote (possibly escaped) and the separator.
+const SEPARATOR = String.raw`\\?["']?\s{0,5}[:=]\s{0,5}`;
+
 const REDACTIONS: [RegExp, string][] = [
-  // Query strings and fragments of URLs embedded in text.
-  [/\b(https?:\/\/[^\s?#"'()<>]{1,1000})[?#][^\s"'()<>:]*/gi, "$1"],
+  // Header style values can hold several words and semicolons: drop the whole line.
+  [
+    /((?:authorization|cookie|x-api-key)["']?\s{0,5}[:=]\s{0,5})(?!\[redacted\])[^\r\n]+/gi,
+    "$1[redacted]",
+  ],
+  // Query strings and fragments of absolute and relative URLs.
+  [new RegExp(String.raw`(\/[^\s?#"'<>]{0,1000})[?#]${QUERY_TAIL}`, "g"), "$1"],
+  [new RegExp(String.raw`[?#](?=[\w.%[\]-]{1,100}=)${QUERY_TAIL}`, "g"), ""],
   // Credentials in connection strings.
   [/\b([a-z][a-z0-9+.-]{1,20}:\/\/)[^\s/@]{1,200}@/gi, "$1[redacted]@"],
   [/\beyJ[\w-]{5,2000}\.[\w-]{1,4000}\.[\w-]{0,1000}/g, "[redacted]"],
   [/\b(bearer|basic)\s+[\w.~+/=-]{8,}/gi, "$1 [redacted]"],
+  // Quoted values, including ones with spaces.
   [
-    /((?:password|passwd|pwd|secret|token|api[_-]?key|apikey|authorization|cookie|session(?:[_-]?id)?)["']?\s{0,5}[:=]\s{0,5}["']?)(?!bearer\b|basic\b|\[redacted\])[^\s"',;&}]{1,500}/gi,
+    new RegExp(
+      String.raw`((?:${PASSWORD_KEYS}|${TOKEN_KEYS})${SEPARATOR})(["'])(?:\\[^\r\n]|(?!\2)[^\\\r\n])*(\2)?`,
+      "gi"
+    ),
+    "$1$2[redacted]$3",
+  ],
+  // Unquoted passwords may contain spaces, unquoted tokens do not.
+  [
+    new RegExp(
+      String.raw`((?:${PASSWORD_KEYS})${SEPARATOR})(?![\s"']|\[redacted\])[^&\r\n]+`,
+      "gi"
+    ),
+    "$1[redacted]",
+  ],
+  [
+    new RegExp(
+      String.raw`((?:${TOKEN_KEYS})${SEPARATOR})(?!bearer\b|basic\b|\[redacted\])[^\s"',;&}]{1,500}`,
+      "gi"
+    ),
     "$1[redacted]",
   ],
   [/\b(?:sk|pk|rk|re|spm)_[A-Za-z0-9_-]{16,}/g, "[redacted]"],
@@ -118,6 +163,19 @@ const REDACTIONS: [RegExp, string][] = [
   [/\b(?:\d[ -]?){13,19}\b/g, "[number]"],
 ];
 
+const PATH_SEGMENT = /\/([A-Za-z0-9_~=-]{16,500})(?=[/\s?#:)"',]|$)/g;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Tells random ids and tokens in a path apart from readable slugs. */
+function isOpaque(segment: string): boolean {
+  return (
+    UUID.test(segment) ||
+    segment
+      .split(/[-_]/)
+      .some((part) => part.length >= 32 || (part.length >= 12 && /\d/.test(part) && /[a-z]/i.test(part)))
+  );
+}
+
 export function scrubText(value: string | undefined, max: number): string {
   if (!value) return "";
   // Bound the work first, then cut to the final length after redacting.
@@ -125,6 +183,9 @@ export function scrubText(value: string | undefined, max: number): string {
   for (const [pattern, replacement] of REDACTIONS) {
     text = text.replace(pattern, replacement);
   }
+  text = text.replace(PATH_SEGMENT, (match, segment: string) =>
+    isOpaque(segment) ? "/[redacted]" : match
+  );
   return text.slice(0, max);
 }
 

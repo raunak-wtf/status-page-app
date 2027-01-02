@@ -101,6 +101,44 @@ test("captures errors and failed requests without changing results", async () =>
   assert.equal(window.fetch, untouched);
 });
 
+test("aborts with a reason are not failures, timeouts are", async () => {
+  const { window, sent } = browser();
+  const reject = (signal: AbortSignal) => window.fetch("/offline", { signal }).catch(() => {});
+  const cancelled = new AbortController();
+  cancelled.abort("user-cancelled");
+  await reject(cancelled.signal);
+  const timedOut = new AbortController();
+  timedOut.abort(new DOMException("slow", "TimeoutError"));
+  await reject(timedOut.signal);
+  await window.StatusMonitor.flush();
+  assert.equal(sent[0].events.length, 1);
+  assert.equal(sent[0].events[0].count, 1);
+  window.StatusMonitor.close();
+});
+
+test("in-flight keepalive bodies stay within the browser quota", async () => {
+  const { window } = browser();
+  let bytes = 0;
+  let requests = 0;
+  // The client captured fetch at init, so start it again with a recording one.
+  window.StatusMonitor.close();
+  window.fetch = async (_: string, options: { body: string; keepalive?: boolean }) => {
+    requests++;
+    if (options.keepalive) bytes += Buffer.byteLength(options.body);
+    return { status: 202 };
+  };
+  window.StatusMonitor.init({ key: "spm_test", endpoint: ENDPOINT });
+  for (let i = 0; i < 40; i++) {
+    const error = new Error(`failure ${i}`);
+    error.stack = "x".repeat(4000);
+    window.StatusMonitor.captureError(error);
+  }
+  await window.StatusMonitor.flush();
+  assert.ok(requests > 1);
+  assert.ok(bytes <= 64 * 1024, String(bytes));
+  window.StatusMonitor.close();
+});
+
 test("never throws into the host app", async () => {
   const { window } = browser();
   const hostile = {

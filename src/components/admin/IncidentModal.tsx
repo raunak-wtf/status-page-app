@@ -377,7 +377,7 @@ export function IncidentModal({
               onChange={(e) => setNotifySubscribers(e.target.checked)}
               className="rounded border-[#262626]"
             />
-            Notify email & webhook subscribers immediately
+            Notify email, webhook, Telegram & Slack subscribers immediately
           </label>
 
           <div className="flex justify-end gap-2 border-t border-[#1f1f1f] pt-4">

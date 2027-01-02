@@ -5,6 +5,8 @@ import { errorGroups } from "@/db/schema";
 import { guardAdmin, parseRange } from "@/lib/monitoring-admin";
 import { GROUP_STATUSES, rangeWindow } from "@/lib/monitoring-core";
 
+const PAGE_SIZE = 100;
+
 export async function GET(
   request: Request,
   context: { params: Promise<{ pageId: string }> }
@@ -32,7 +34,39 @@ export async function GET(
       )
     )
     .orderBy(desc(errorGroups.lastSeenAt))
-    .limit(100);
+    .limit(PAGE_SIZE + 1);
 
-  return NextResponse.json({ groups });
+  return NextResponse.json({
+    groups: groups.slice(0, PAGE_SIZE),
+    truncated: groups.length > PAGE_SIZE,
+  });
+}
+
+/** Bulk delete by status, for all time, optionally within one project. */
+export async function DELETE(
+  request: Request,
+  context: { params: Promise<{ pageId: string }> }
+) {
+  const denied = await guardAdmin(request, true);
+  if (denied) return denied;
+
+  const { pageId } = await context.params;
+  const params = new URL(request.url).searchParams;
+  const projectId = params.get("projectId");
+  const status = GROUP_STATUSES.find((s) => s === params.get("status"));
+  // Without a status this would delete everything.
+  if (!status) {
+    return NextResponse.json({ error: "A status is required" }, { status: 400 });
+  }
+
+  await getDb()
+    .delete(errorGroups)
+    .where(
+      and(
+        eq(errorGroups.statusPageId, pageId),
+        eq(errorGroups.status, status),
+        projectId ? eq(errorGroups.projectId, projectId) : undefined
+      )
+    );
+  return NextResponse.json({ ok: true });
 }

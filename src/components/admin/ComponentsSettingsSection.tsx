@@ -7,6 +7,7 @@ import {
   BarChart2,
   Check,
   CheckCircle2,
+  Download,
   Eye,
   EyeOff,
   FolderPlus,
@@ -18,6 +19,8 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import type { PagePatch } from "@/lib/status-import/apply";
+import { ImportStatusPageDialog } from "./ImportStatusPageDialog";
 import type { ConfirmDialogOptions } from "@/components/ui/ConfirmDialog";
 import type { OptimisticRunner } from "./PageAdminClient";
 import type { PageDetailPayload } from "./types";
@@ -29,6 +32,7 @@ export function ComponentsSettingsSection({
   onNotify,
   onOptimistic,
   onMutateLocal,
+  onImportedPage,
 }: {
   data: PageDetailPayload;
   onSavePagePatch: (patch: Record<string, unknown>) => Promise<void>;
@@ -36,7 +40,9 @@ export function ComponentsSettingsSection({
   onNotify: (msg: string, type?: "success" | "error") => void;
   onOptimistic: OptimisticRunner;
   onMutateLocal: React.Dispatch<React.SetStateAction<PageDetailPayload>>;
+  onImportedPage: (patch: PagePatch) => void;
 }) {
+  const [showImport, setShowImport] = useState(false);
   const [showAddComp, setShowAddComp] = useState(false);
   const [compName, setCompName] = useState("");
   const [compDesc, setCompDesc] = useState("");
@@ -567,7 +573,36 @@ export function ComponentsSettingsSection({
             <FolderPlus className="h-3.5 w-3.5 text-zinc-400" />
             Add group
           </button>
+          <button
+            type="button"
+            onClick={() => {
+              setShowImport(true);
+              setShowAddComp(false);
+              setShowAddGroup(false);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#262626] bg-[#121212] px-3 py-1.5 text-xs font-medium text-zinc-200 hover:border-[#3c3c3c] hover:text-white transition cursor-pointer"
+          >
+            <Download className="h-3.5 w-3.5 text-zinc-400" />
+            Import from status page
+          </button>
         </div>
+
+        {showImport && (
+          <ImportStatusPageDialog
+            data={data}
+            onClose={() => setShowImport(false)}
+            onNotify={onNotify}
+            onImported={({ groups, components, pagePatch }) => {
+              onMutateLocal((prev) => ({
+                ...prev,
+                page: { ...prev.page, ...pagePatch },
+                groups: [...prev.groups, ...groups],
+                components: [...prev.components, ...components],
+              }));
+              onImportedPage(pagePatch);
+            }}
+          />
+        )}
 
         {showAddComp && (
           <form

@@ -395,6 +395,13 @@ fetch("${widgetEndpoint}")
             onNotify={onNotify}
             onOptimistic={onOptimistic}
             onMutateLocal={onMutateLocal}
+            onImportedPage={(patch) => {
+              // The forms below keep their own copy, which a later save would write back.
+              if (patch.logoUrl) setLogoUrl(patch.logoUrl);
+              if (patch.faviconUrl) setFaviconUrl(patch.faviconUrl);
+              if (patch.termsOfServiceUrl) setTermsOfServiceUrl(patch.termsOfServiceUrl);
+              if (patch.privacyPolicyUrl) setPrivacyPolicyUrl(patch.privacyPolicyUrl);
+            }}
           />
         )}
 

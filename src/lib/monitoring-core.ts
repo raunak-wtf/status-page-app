@@ -15,6 +15,8 @@ export const LIMITS = {
   protectedGroups: 400,
   // Most of that share one sender's repeated issues can take.
   protectedPerSource: 100,
+  // Unprotected issues kept for being the most recently seen, whoever sent them.
+  recentSlots: 50,
   eventsPerGroup: 100,
   retentionDays: 30,
   maxEventAgeMs: 24 * 60 * 60 * 1000,

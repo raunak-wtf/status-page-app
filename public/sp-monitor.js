@@ -118,6 +118,7 @@
     return Promise.all(sends).then(function () {});
   }
 
+  /** A keepaliveLimit of 0 sends without keepalive. */
   function send(body, keepaliveLimit) {
     var ignore = function () {};
     try {
@@ -131,7 +132,7 @@
       var current = state;
       var size = byteLength(body);
       // Over the limit the request still goes out, it just cannot outlive the page.
-      if (!isNode && current.inFlight + size <= (keepaliveLimit || KEEPALIVE_BYTES)) {
+      if (!isNode && current.inFlight + size <= (keepaliveLimit === undefined ? KEEPALIVE_BYTES : keepaliveLimit)) {
         options.keepalive = true;
         current.inFlight += size;
         ignore = function () {
@@ -150,9 +151,15 @@
     if (!state) return;
     var body;
     var tries = 0;
+    var limit = KEEPALIVE_UNLOAD_BYTES;
     while (tries++ < 4 && (body = takeBatch())) {
-      var beacon = root.navigator && root.navigator.sendBeacon;
-      if (!beacon || !root.navigator.sendBeacon(state.endpoint, body)) send(body, KEEPALIVE_UNLOAD_BYTES);
+      if (root.navigator && root.navigator.sendBeacon) {
+        if (root.navigator.sendBeacon(state.endpoint, body)) continue;
+        // Refused means the quota is used up, so keepalive would be rejected too.
+        // The page is usually only hidden, and an ordinary request still arrives.
+        limit = 0;
+      }
+      send(body, limit);
     }
   }
 

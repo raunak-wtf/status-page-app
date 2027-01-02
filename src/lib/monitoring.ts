@@ -1,5 +1,5 @@
 /** Database side of site monitoring. neon-http: every write is a single atomic statement. */
-import { and, eq, isNull, lt, ne, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, lt, ne, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { errorEvents, errorGroups, errorProjects, errorStats } from "@/db/schema";
 import {
@@ -78,9 +78,29 @@ async function recordStats(
 }
 
 /**
- * Stores a batch. Over the group cap, the least recently seen groups are evicted
- * so that junk cannot block new errors.
+ * Over the group cap, keeps the oldest ignored and repeated groups (ignored
+ * first), then fills up by recency. Junk sent with a copied key is always newer,
+ * so it cannot push established issues out, and new errors still get a slot.
+ * Occurrences of evicted groups go with them (cascade).
  */
+export async function evictGroups(projectId: string): Promise<void> {
+  await getDb().execute(sql`
+    delete from error_groups where id in (
+      select id from (
+        select id, last_seen_at,
+          (status = 'ignored' or count > 1) as established,
+          row_number() over (
+            partition by (status = 'ignored' or count > 1)
+            order by (status = 'ignored') desc, first_seen_at, id
+          ) as position
+        from error_groups where project_id = ${projectId}
+      ) ranked
+      order by (established and position <= ${LIMITS.protectedGroups}) desc, last_seen_at desc, id
+      offset ${LIMITS.groupsPerProject}
+    )`);
+}
+
+/** Stores a batch. */
 export async function ingestEvents(
   project: { id: string; statusPageId: string },
   events: NormalizedEvent[],
@@ -145,7 +165,22 @@ export async function ingestEvents(
     const { kind: _kind, level: _level, ...details } = event;
     return { ...details, id: generateId("eev"), groupId: groupIds.get(key)! };
   });
-  await db.insert(errorEvents).values(rows);
+  try {
+    await db.insert(errorEvents).values(rows);
+  } catch (err) {
+    // A concurrent request may have evicted a group since the upsert.
+    const alive = new Set(
+      (
+        await db
+          .select({ id: errorGroups.id })
+          .from(errorGroups)
+          .where(inArray(errorGroups.id, groups.map((g) => g.id)))
+      ).map((g) => g.id)
+    );
+    if (alive.size === groups.length) throw err;
+    const remaining = rows.filter((row) => alive.has(row.groupId));
+    if (remaining.length) await db.insert(errorEvents).values(remaining);
+  }
 
   const ids = sql.join(
     groups.map((g) => sql`${g.id}`),
@@ -159,12 +194,7 @@ export async function ingestEvents(
       ) ranked where position > ${LIMITS.eventsPerGroup}
     )`);
 
-  // Occurrences of evicted groups go with them (cascade).
-  await db.execute(sql`
-    delete from error_groups where id in (
-      select id from error_groups where project_id = ${project.id}
-      order by last_seen_at desc, id offset ${LIMITS.groupsPerProject}
-    )`);
+  await evictGroups(project.id);
 }
 
 /** Deletes data past retention, for one project or for all of them. */

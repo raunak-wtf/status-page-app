@@ -64,6 +64,30 @@ test("scrubs headers, multi word passwords, URL queries and path tokens", () => 
   assert.equal(scrubText("at f (https://x.io/a.js?v=3:10:5)", 500), "at f (https://x.io/a.js:10:5)");
 });
 
+test("scrubs stringified JSON, base64url path tokens and apostrophe queries", () => {
+  const cases: [string, string][] = [
+    [String.raw`{"body":"{\"token\":\"abc123SECRETxyz\"}"}`, "SECRET"],
+    [String.raw`{\"password\":\"my \\\"quoted\\\" SECRET\"}`, "SECRET"],
+    [String.raw`{\"authorization\":\"Token SECRET\"}`, "SECRET"],
+    [String.raw`{\"api_key\":\"unterminatedSECRET`, "SECRET"],
+    ["/reset-password/V1StGXR8_Z5jdHi6B-myTqp3_Lk9", "myTqp3"],
+    ["open /reset-password/9f8a7b6c5d4e3f2a1b0c.", "9f8a7b6c"],
+    ["https://x.io/s?name=O'Brien&code=SECRET9", "SECRET9"],
+  ];
+  for (const [input, secret] of cases) {
+    const out = scrubText(input, 500);
+    assert.ok(!out.includes(secret), `${secret} leaked: ${out}`);
+  }
+  assert.equal(
+    scrubText(String.raw`{\"token\":\"abc\",\"page\":\"cart\"}`, 500),
+    String.raw`{\"token\":\"[redacted]\",\"page\":\"cart\"}`
+  );
+  assert.equal(scrubText("GET 'https://x.io/s?a=1' failed", 500), "GET 'https://x.io/s' failed");
+  for (const safe of ["/docs/Apple-iPhone-15-Pro-Max-Review", "/blog/s3-ec2-k8s-setup-guide."]) {
+    assert.equal(scrubText(safe, 500), safe);
+  }
+});
+
 test("one invalid field does not reject the batch", () => {
   const out = events({
     release: 12,

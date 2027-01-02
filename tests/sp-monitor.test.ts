@@ -139,6 +139,28 @@ test("in-flight keepalive bodies stay within the browser quota", async () => {
   window.StatusMonitor.close();
 });
 
+test("a refused beacon falls back to a request without keepalive", async () => {
+  const { window, listeners } = browser();
+  window.StatusMonitor.close();
+  let beacons = 0;
+  const keepalive: boolean[] = [];
+  window.navigator = { sendBeacon: () => ++beacons === 1 };
+  window.fetch = async (_: string, options: { keepalive?: boolean }) => {
+    keepalive.push(!!options.keepalive);
+    return { status: 202 };
+  };
+  window.StatusMonitor.init({ key: "spm_test", endpoint: ENDPOINT });
+  for (let i = 0; i < 40; i++) {
+    const error = new Error(`failure ${i}`);
+    error.stack = "x".repeat(4000);
+    window.StatusMonitor.captureError(error);
+  }
+  listeners.pagehide({});
+  assert.ok(keepalive.length > 0);
+  assert.ok(keepalive.every((used) => !used));
+  window.StatusMonitor.close();
+});
+
 test("never throws into the host app", async () => {
   const { window } = browser();
   const hostile = {

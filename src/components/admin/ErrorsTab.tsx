@@ -231,16 +231,16 @@ export function ErrorsTab({
     });
   }
 
-  function deleteByStatus(target: GroupStatus) {
+  function deleteByStatus(target: GroupStatus, once = false) {
     const scope = projectId ? `in ${projectName(projectId)}` : "in all projects";
     onConfirm({
-      title: `Delete all ${target} issues?`,
-      description: `Every ${target} issue ${scope} and its occurrences are deleted, including those outside the selected time range. Chart totals are kept.`,
+      title: once ? `Delete one-off ${target} issues?` : `Delete all ${target} issues?`,
+      description: `Every ${target} issue ${scope}${once ? " that occurred only once" : ""} is deleted with its occurrences, including those outside the selected time range. Chart totals are kept.`,
       confirmLabel: "Delete issues",
       variant: "danger",
       onConfirm: async () => {
         try {
-          const query = new URLSearchParams({ status: target, projectId });
+          const query = new URLSearchParams({ status: target, projectId, once: once ? "1" : "" });
           await readJson(`${base}/groups?${query}`, { method: "DELETE" });
           setDetail(null);
           await load();
@@ -388,10 +388,15 @@ export function ErrorsTab({
           <h2 className="text-sm font-medium">Issues</h2>
           <div className="flex gap-2">
           {status && groups.length > 0 && (
-            <button type="button" className={button} onClick={() => deleteByStatus(status)}>
-              <Trash2 className="h-3.5 w-3.5" />
-              Delete all {status}
-            </button>
+            <>
+              <button type="button" className={button} onClick={() => deleteByStatus(status, true)}>
+                Delete one-off
+              </button>
+              <button type="button" className={button} onClick={() => deleteByStatus(status)}>
+                <Trash2 className="h-3.5 w-3.5" />
+                Delete all {status}
+              </button>
+            </>
           )}
           <select
             value={status}

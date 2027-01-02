@@ -42,7 +42,10 @@ export async function GET(
   });
 }
 
-/** Bulk delete by status, for all time, optionally within one project. */
+/**
+ * Bulk delete by status, for all time, optionally within one project and
+ * optionally limited to issues that occurred once.
+ */
 export async function DELETE(
   request: Request,
   context: { params: Promise<{ pageId: string }> }
@@ -65,7 +68,8 @@ export async function DELETE(
       and(
         eq(errorGroups.statusPageId, pageId),
         eq(errorGroups.status, status),
-        projectId ? eq(errorGroups.projectId, projectId) : undefined
+        projectId ? eq(errorGroups.projectId, projectId) : undefined,
+        params.get("once") === "1" ? eq(errorGroups.count, 1) : undefined
       )
     );
   return NextResponse.json({ ok: true });

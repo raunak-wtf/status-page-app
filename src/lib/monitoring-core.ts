@@ -11,6 +11,8 @@ export const LIMITS = {
   totalRequests: 100_000,
   requestsPerMinute: 300,
   groupsPerProject: 500,
+  // Share of the cap that ignored and repeated issues cannot be evicted from.
+  protectedGroups: 400,
   eventsPerGroup: 100,
   retentionDays: 30,
   maxEventAgeMs: 24 * 60 * 60 * 1000,
@@ -115,16 +117,18 @@ export async function readBodyCapped(
 // quadratic backtracking.
 
 // A query or fragment runs to whitespace or a quote, but keeps a stack frame's :line:column.
-const QUERY_TAIL = String.raw`[^\s"'<>]*?(?=(?::\d{1,10}){1,2}(?:[)\s"']|$)|[\s"'<>]|$)`;
+// encodeURIComponent leaves apostrophes, so one only ends the query if nothing follows it.
+const QUOTE_END = String.raw`'(?![^\s"'<>),;\]}])`;
+const QUERY_TAIL = String.raw`(?:[^\s"'<>]|'(?=[^\s"'<>),;\]}]))*?(?=(?::\d{1,10}){1,2}(?:[)\s"']|$)|[\s"<>]|${QUOTE_END}|$)`;
 const PASSWORD_KEYS = "password|passwd|pwd|passphrase|secret";
 const TOKEN_KEYS = "token|api[_-]?key|apikey|session(?:[_-]?id)?";
-// The key name, an optional closing quote (possibly escaped) and the separator.
-const SEPARATOR = String.raw`\\?["']?\s{0,5}[:=]\s{0,5}`;
+// The key name, an optional closing quote (possibly escaped, as in stringified JSON) and the separator.
+const SEPARATOR = String.raw`\\{0,7}["']?\s{0,5}[:=]\s{0,5}`;
 
 const REDACTIONS: [RegExp, string][] = [
   // Header style values can hold several words and semicolons: drop the whole line.
   [
-    /((?:authorization|cookie|x-api-key)["']?\s{0,5}[:=]\s{0,5})(?!\[redacted\])[^\r\n]+/gi,
+    /((?:authorization|cookie|x-api-key)\\{0,7}["']?\s{0,5}[:=]\s{0,5})(?!\[redacted\])[^\r\n]+/gi,
     "$1[redacted]",
   ],
   // Query strings and fragments of absolute and relative URLs.
@@ -134,6 +138,14 @@ const REDACTIONS: [RegExp, string][] = [
   [/\b([a-z][a-z0-9+.-]{1,20}:\/\/)[^\s/@]{1,200}@/gi, "$1[redacted]@"],
   [/\beyJ[\w-]{5,2000}\.[\w-]{1,4000}\.[\w-]{0,1000}/g, "[redacted]"],
   [/\b(bearer|basic)\s+[\w.~+/=-]{8,}/gi, "$1 [redacted]"],
+  // Escaped quotes: the value ends at a quote escaped to the same depth.
+  [
+    new RegExp(
+      String.raw`((?:${PASSWORD_KEYS}|${TOKEN_KEYS})${SEPARATOR})(\\{1,7}["'])[^\r\n]*?((?<!\\)\2|(?=[\r\n])|$)`,
+      "gi"
+    ),
+    "$1$2[redacted]$3",
+  ],
   // Quoted values, including ones with spaces.
   [
     new RegExp(
@@ -145,14 +157,14 @@ const REDACTIONS: [RegExp, string][] = [
   // Unquoted passwords may contain spaces, unquoted tokens do not.
   [
     new RegExp(
-      String.raw`((?:${PASSWORD_KEYS})${SEPARATOR})(?![\s"']|\[redacted\])[^&\r\n]+`,
+      String.raw`((?:${PASSWORD_KEYS})${SEPARATOR})(?![\s"']|\\{1,7}["']|\[redacted\])[^&\r\n]+`,
       "gi"
     ),
     "$1[redacted]",
   ],
   [
     new RegExp(
-      String.raw`((?:${TOKEN_KEYS})${SEPARATOR})(?!bearer\b|basic\b|\[redacted\])[^\s"',;&}]{1,500}`,
+      String.raw`((?:${TOKEN_KEYS})${SEPARATOR})(?!bearer\b|basic\b|\\{1,7}["']|\[redacted\])[^\s"',;&}]{1,500}`,
       "gi"
     ),
     "$1[redacted]",
@@ -163,13 +175,25 @@ const REDACTIONS: [RegExp, string][] = [
   [/\b(?:\d[ -]?){13,19}\b/g, "[number]"],
 ];
 
-const PATH_SEGMENT = /\/([A-Za-z0-9_~=-]{16,500})(?=[/\s?#:)"',]|$)/g;
+const PATH_SEGMENT = /\/([A-Za-z0-9_~=-]{16,500})(?=[/\s?#:;)\]}<>"',]|\.(?![A-Za-z0-9])|$)/g;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Random base64 changes character class far more often than a slug does.
+ * Capitalised words are not counted as a change.
+ */
+function looksRandom(segment: string): boolean {
+  const s = segment.replace(/[-_~=]/g, "");
+  if (s.length < 18 || !/[a-z]/.test(s) || !/[A-Z]/.test(s) || !/\d/.test(s)) return false;
+  const changes = s.match(/[a-z](?=[A-Z0-9])|[A-Z](?=\d)|\d(?=[A-Za-z])/g)?.length ?? 0;
+  return changes / (s.length - 1) >= 0.35;
+}
 
 /** Tells random ids and tokens in a path apart from readable slugs. */
 function isOpaque(segment: string): boolean {
   return (
     UUID.test(segment) ||
+    looksRandom(segment) ||
     segment
       .split(/[-_]/)
       .some((part) => part.length >= 32 || (part.length >= 12 && /\d/.test(part) && /[a-z]/i.test(part)))

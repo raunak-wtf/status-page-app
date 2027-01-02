@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef } from "react";
 import Link from "next/link";
 import {
   ChevronDown,
@@ -20,6 +20,15 @@ import {
 } from "@/components/ui/ConfirmDialog";
 import { ToastStack, type ToastMessage } from "@/components/ui/Toast";
 
+export type OptimisticRunner = (
+  updater: (prev: PageDetailPayload) => PageDetailPayload,
+  request: () => Promise<Response>,
+  opts?: {
+    successMessage?: string;
+    errorMessage?: string;
+  }
+) => Promise<boolean>;
+
 export function PageAdminClient({
   initialData,
   appUrl,
@@ -28,6 +37,8 @@ export function PageAdminClient({
   appUrl: string;
 }) {
   const [data, setData] = useState<PageDetailPayload>(initialData);
+  const dataRef = useRef<PageDetailPayload>(initialData);
+  dataRef.current = data;
   const [tab, setTab] = useState<"overview" | "settings">("settings");
   const [showCreateMenu, setShowCreateMenu] = useState(false);
   const [composerState, setComposerState] = useState<{
@@ -55,14 +66,45 @@ export function PageAdminClient({
   }, []);
 
   const refresh = useCallback(async () => {
-    const res = await fetch(`/api/admin/pages/${data.page.id}`, {
+    const res = await fetch(`/api/admin/pages/${dataRef.current.page.id}`, {
       cache: "no-store",
     });
     if (res.ok) {
       const next = await res.json();
       setData(next);
     }
-  }, [data.page.id]);
+  }, []);
+
+  const runOptimistic: OptimisticRunner = useCallback(
+    async (updater, request, opts) => {
+      const snapshot = dataRef.current;
+      setData((prev) => updater(prev));
+      try {
+        const res = await request();
+        if (!res.ok) {
+          let errMsg = opts?.errorMessage || "Action failed. Changes reverted.";
+          try {
+            const body = await res.json();
+            if (body?.error) errMsg = body.error;
+          } catch {
+            // ignore json parse error
+          }
+          setData(snapshot);
+          notify(errMsg, "error");
+          return false;
+        }
+        if (opts?.successMessage) {
+          notify(opts.successMessage, "success");
+        }
+        return true;
+      } catch {
+        setData(snapshot);
+        notify(opts?.errorMessage || "Network error. Changes reverted.", "error");
+        return false;
+      }
+    },
+    [notify]
+  );
 
   const publicUrl = `${appUrl}/s/${data.page.slug}`;
 
@@ -202,6 +244,7 @@ export function PageAdminClient({
             }
             onConfirm={askConfirm}
             onNotify={notify}
+            onOptimistic={runOptimistic}
           />
         ) : (
           <SettingsTab
@@ -217,6 +260,8 @@ export function PageAdminClient({
             }
             onConfirm={askConfirm}
             onNotify={notify}
+            onOptimistic={runOptimistic}
+            onMutateLocal={setData}
           />
         )}
       </main>

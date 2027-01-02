@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import type { IncidentTemplate } from "@/db/schema";
 import type { ConfirmDialogOptions } from "@/components/ui/ConfirmDialog";
+import type { OptimisticRunner } from "./PageAdminClient";
 import type { PageDetailPayload } from "./types";
 import { ComponentsSettingsSection } from "./ComponentsSettingsSection";
 
@@ -50,6 +51,8 @@ export function SettingsTab({
   onUseTemplate,
   onConfirm,
   onNotify,
+  onOptimistic,
+  onMutateLocal,
 }: {
   data: PageDetailPayload;
   appUrl: string;
@@ -57,6 +60,8 @@ export function SettingsTab({
   onUseTemplate: (tpl: IncidentTemplate) => void;
   onConfirm: (opts: ConfirmDialogOptions) => void;
   onNotify: (msg: string, type?: "success" | "error") => void;
+  onOptimistic: OptimisticRunner;
+  onMutateLocal: React.Dispatch<React.SetStateAction<PageDetailPayload>>;
 }) {
   const router = useRouter();
   const [section, setSection] = useState<SettingsSection>("components");
@@ -140,23 +145,22 @@ export function SettingsTab({
   const [copiedWidget, setCopiedWidget] = useState(false);
 
   async function savePagePatch(patch: Record<string, unknown>) {
-    setSaving(true);
-    try {
-      const res = await fetch(`/api/admin/pages/${data.page.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(patch),
-      });
-      if (!res.ok) {
-        const d = await res.json();
-        onNotify(d.error || "Failed to save settings", "error");
-        return;
+    await onOptimistic(
+      (prev) => ({
+        ...prev,
+        page: { ...prev.page, ...patch },
+      }),
+      () =>
+        fetch(`/api/admin/pages/${data.page.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(patch),
+        }),
+      {
+        successMessage: "Saved changes",
+        errorMessage: "Failed to save settings",
       }
-      await onRefresh();
-      onNotify("Saved changes");
-    } finally {
-      setSaving(false);
-    }
+    );
   }
 
   async function handleFileUpload(
@@ -220,12 +224,21 @@ export function SettingsTab({
     onNotify("Subscriber added");
   }
 
-  async function removeSubscriber(id: string) {
-    await fetch(`/api/admin/pages/${data.page.id}/subscribers?id=${id}`, {
-      method: "DELETE",
-    });
-    await onRefresh();
-    onNotify("Subscriber removed");
+  function removeSubscriber(id: string) {
+    void onOptimistic(
+      (prev) => ({
+        ...prev,
+        subscribers: prev.subscribers.filter((s) => s.id !== id),
+      }),
+      () =>
+        fetch(`/api/admin/pages/${data.page.id}/subscribers?id=${id}`, {
+          method: "DELETE",
+        }),
+      {
+        successMessage: "Subscriber removed",
+        errorMessage: "Failed to remove subscriber",
+      }
+    );
   }
 
   async function createTemplate(e: React.FormEvent) {
@@ -251,12 +264,21 @@ export function SettingsTab({
     onNotify("Template created");
   }
 
-  async function deleteTemplate(id: string) {
-    await fetch(`/api/admin/pages/${data.page.id}/templates?id=${id}`, {
-      method: "DELETE",
-    });
-    await onRefresh();
-    onNotify("Template deleted");
+  function deleteTemplate(id: string) {
+    void onOptimistic(
+      (prev) => ({
+        ...prev,
+        templates: prev.templates.filter((t) => t.id !== id),
+      }),
+      () =>
+        fetch(`/api/admin/pages/${data.page.id}/templates?id=${id}`, {
+          method: "DELETE",
+        }),
+      {
+        successMessage: "Template deleted",
+        errorMessage: "Failed to delete template",
+      }
+    );
   }
 
   async function createMonitor(e: React.FormEvent) {
@@ -306,12 +328,21 @@ export function SettingsTab({
     }
   }
 
-  async function deleteMonitor(id: string) {
-    await fetch(`/api/admin/pages/${data.page.id}/monitors?id=${id}`, {
-      method: "DELETE",
-    });
-    await onRefresh();
-    onNotify("Monitor removed");
+  function deleteMonitor(id: string) {
+    void onOptimistic(
+      (prev) => ({
+        ...prev,
+        monitors: prev.monitors.filter((m) => m.id !== id),
+      }),
+      () =>
+        fetch(`/api/admin/pages/${data.page.id}/monitors?id=${id}`, {
+          method: "DELETE",
+        }),
+      {
+        successMessage: "Monitor removed",
+        errorMessage: "Failed to remove monitor",
+      }
+    );
   }
 
   const widgetEndpoint = `${appUrl}/api/public/${data.page.slug}/widget`;
@@ -356,10 +387,11 @@ fetch("${widgetEndpoint}")
         {section === "components" && (
           <ComponentsSettingsSection
             data={data}
-            onRefresh={onRefresh}
             onSavePagePatch={savePagePatch}
             onConfirm={onConfirm}
             onNotify={onNotify}
+            onOptimistic={onOptimistic}
+            onMutateLocal={onMutateLocal}
           />
         )}
 

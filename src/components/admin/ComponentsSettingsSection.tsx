@@ -19,20 +19,23 @@ import {
   X,
 } from "lucide-react";
 import type { ConfirmDialogOptions } from "@/components/ui/ConfirmDialog";
+import type { OptimisticRunner } from "./PageAdminClient";
 import type { PageDetailPayload } from "./types";
 
 export function ComponentsSettingsSection({
   data,
-  onRefresh,
   onSavePagePatch,
   onConfirm,
   onNotify,
+  onOptimistic,
+  onMutateLocal,
 }: {
   data: PageDetailPayload;
-  onRefresh: () => Promise<void>;
   onSavePagePatch: (patch: Record<string, unknown>) => Promise<void>;
   onConfirm: (opts: ConfirmDialogOptions) => void;
   onNotify: (msg: string, type?: "success" | "error") => void;
+  onOptimistic: OptimisticRunner;
+  onMutateLocal: React.Dispatch<React.SetStateAction<PageDetailPayload>>;
 }) {
   const [showAddComp, setShowAddComp] = useState(false);
   const [compName, setCompName] = useState("");
@@ -49,80 +52,148 @@ export function ComponentsSettingsSection({
 
   async function addComponent(e: React.FormEvent) {
     e.preventDefault();
-    if (!compName.trim()) return;
-    setBusy(true);
+    const name = compName.trim();
+    const description = compDesc.trim();
+    const groupId = compGroupId || null;
+    if (!name) return;
+
+    const tempId = `temp_${Date.now()}`;
+    const now = new Date();
+
+    // Instant UI update
+    onMutateLocal((prev) => ({
+      ...prev,
+      components: [
+        ...prev.components,
+        {
+          id: tempId,
+          statusPageId: prev.page.id,
+          groupId,
+          name,
+          description,
+          status: "operational",
+          showUptime: true,
+          isVisible: true,
+          sortOrder: prev.components.length,
+          startDate: now,
+          createdAt: now,
+          updatedAt: now,
+        },
+      ],
+    }));
+    setCompName("");
+    setCompDesc("");
+    setCompGroupId("");
+    setShowAddComp(false);
+
     try {
       const res = await fetch(`/api/admin/pages/${data.page.id}/components`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: compName.trim(),
-          description: compDesc.trim(),
-          groupId: compGroupId || null,
-        }),
+        body: JSON.stringify({ name, description, groupId }),
       });
       if (!res.ok) {
+        onMutateLocal((prev) => ({
+          ...prev,
+          components: prev.components.filter((c) => c.id !== tempId),
+        }));
         onNotify("Failed to add component", "error");
         return;
       }
-      setCompName("");
-      setCompDesc("");
-      setCompGroupId("");
-      setShowAddComp(false);
-      await onRefresh();
+      const { component } = await res.json();
+      onMutateLocal((prev) => ({
+        ...prev,
+        components: prev.components.map((c) =>
+          c.id === tempId ? component : c
+        ),
+      }));
       onNotify("Component added");
-    } finally {
-      setBusy(false);
+    } catch {
+      onMutateLocal((prev) => ({
+        ...prev,
+        components: prev.components.filter((c) => c.id !== tempId),
+      }));
+      onNotify("Network error adding component", "error");
     }
   }
 
-  async function saveEditComponent(componentId: string) {
-    if (!editName.trim()) return;
-    setBusy(true);
-    try {
-      const res = await fetch(
-        `/api/admin/pages/${data.page.id}/components/${componentId}`,
-        {
+  function saveEditComponent(componentId: string) {
+    const name = editName.trim();
+    const description = editDesc.trim();
+    if (!name) return;
+    setEditingCompId(null);
+
+    void onOptimistic(
+      (prev) => ({
+        ...prev,
+        components: prev.components.map((c) =>
+          c.id === componentId ? { ...c, name, description } : c
+        ),
+      }),
+      () =>
+        fetch(`/api/admin/pages/${data.page.id}/components/${componentId}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            name: editName.trim(),
-            description: editDesc.trim(),
-          }),
-        }
-      );
-      if (!res.ok) {
-        onNotify("Failed to update component", "error");
-        return;
+          body: JSON.stringify({ name, description }),
+        }),
+      {
+        successMessage: "Component updated",
+        errorMessage: "Failed to update component",
       }
-      setEditingCompId(null);
-      await onRefresh();
-      onNotify("Component updated");
-    } finally {
-      setBusy(false);
-    }
+    );
   }
 
   async function addGroup(e: React.FormEvent) {
     e.preventDefault();
-    if (!groupName.trim()) return;
-    setBusy(true);
+    const name = groupName.trim();
+    if (!name) return;
+
+    const tempId = `temp_grp_${Date.now()}`;
+    const now = new Date();
+    onMutateLocal((prev) => ({
+      ...prev,
+      groups: [
+        ...prev.groups,
+        {
+          id: tempId,
+          statusPageId: prev.page.id,
+          name,
+          description: "",
+          collapsedByDefault: false,
+          sortOrder: prev.groups.length,
+          createdAt: now,
+        },
+      ],
+    }));
+    setGroupName("");
+    setShowAddGroup(false);
+
     try {
       const res = await fetch(`/api/admin/pages/${data.page.id}/groups`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: groupName.trim() }),
+        body: JSON.stringify({ name }),
       });
       if (!res.ok) {
+        onMutateLocal((prev) => ({
+          ...prev,
+          groups: prev.groups.filter((g) => g.id !== tempId),
+        }));
         onNotify("Failed to create group", "error");
         return;
       }
-      setGroupName("");
-      setShowAddGroup(false);
-      await onRefresh();
+      const { group } = await res.json();
+      onMutateLocal((prev) => ({
+        ...prev,
+        groups: prev.groups.map((g) => (g.id === tempId ? group : g)),
+      }));
       onNotify("Component group created");
-    } finally {
-      setBusy(false);
+    } catch {
+      onMutateLocal((prev) => ({
+        ...prev,
+        groups: prev.groups.filter((g) => g.id !== tempId),
+      }));
+      onNotify("Network error creating group", "error");
     }
   }
 
@@ -133,41 +204,67 @@ export function ComponentsSettingsSection({
         "Components inside this group will not be deleted — they will simply move to the top level.",
       confirmLabel: "Delete group",
       variant: "danger",
-      onConfirm: async () => {
-        const res = await fetch(
-          `/api/admin/pages/${data.page.id}/groups?id=${groupId}`,
-          { method: "DELETE" }
+      onConfirm: () => {
+        void onOptimistic(
+          (prev) => ({
+            ...prev,
+            groups: prev.groups.filter((g) => g.id !== groupId),
+            components: prev.components.map((c) =>
+              c.groupId === groupId ? { ...c, groupId: null } : c
+            ),
+          }),
+          () =>
+            fetch(`/api/admin/pages/${data.page.id}/groups?id=${groupId}`, {
+              method: "DELETE",
+            }),
+          {
+            successMessage: `Deleted group "${name}"`,
+            errorMessage: "Failed to delete group",
+          }
         );
-        if (!res.ok) {
-          onNotify("Failed to delete group", "error");
-          return;
-        }
-        await onRefresh();
-        onNotify(`Deleted group "${name}"`);
       },
     });
   }
 
-  async function toggleComponentField(
+  function toggleComponentField(
     componentId: string,
     field: "isVisible" | "showUptime",
     value: boolean
   ) {
-    await fetch(`/api/admin/pages/${data.page.id}/components/${componentId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ [field]: value }),
-    });
-    await onRefresh();
+    void onOptimistic(
+      (prev) => ({
+        ...prev,
+        components: prev.components.map((c) =>
+          c.id === componentId ? { ...c, [field]: value } : c
+        ),
+      }),
+      () =>
+        fetch(`/api/admin/pages/${data.page.id}/components/${componentId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ [field]: value }),
+        }),
+      { errorMessage: "Failed to update component" }
+    );
   }
 
-  async function assignComponentGroup(componentId: string, groupId: string) {
-    await fetch(`/api/admin/pages/${data.page.id}/components/${componentId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ groupId: groupId || null }),
-    });
-    await onRefresh();
+  function assignComponentGroup(componentId: string, groupId: string) {
+    const nextGroupId = groupId || null;
+    void onOptimistic(
+      (prev) => ({
+        ...prev,
+        components: prev.components.map((c) =>
+          c.id === componentId ? { ...c, groupId: nextGroupId } : c
+        ),
+      }),
+      () =>
+        fetch(`/api/admin/pages/${data.page.id}/components/${componentId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ groupId: nextGroupId }),
+        }),
+      { errorMessage: "Failed to update group" }
+    );
   }
 
   function deleteComponent(componentId: string, name: string) {
@@ -177,36 +274,46 @@ export function ComponentsSettingsSection({
         "This removes the component from your status page and detaches it from future incidents. This action cannot be undone.",
       confirmLabel: "Delete component",
       variant: "danger",
-      onConfirm: async () => {
-        const res = await fetch(
-          `/api/admin/pages/${data.page.id}/components/${componentId}`,
-          { method: "DELETE" }
+      onConfirm: () => {
+        void onOptimistic(
+          (prev) => ({
+            ...prev,
+            components: prev.components.filter((c) => c.id !== componentId),
+          }),
+          () =>
+            fetch(
+              `/api/admin/pages/${data.page.id}/components/${componentId}`,
+              { method: "DELETE" }
+            ),
+          {
+            successMessage: `Deleted "${name}"`,
+            errorMessage: "Failed to delete component",
+          }
         );
-        if (!res.ok) {
-          onNotify("Failed to delete component", "error");
-          return;
-        }
-        await onRefresh();
-        onNotify(`Deleted "${name}"`);
       },
     });
   }
 
-  async function moveComponent(index: number, direction: -1 | 1) {
+  function moveComponent(index: number, direction: -1 | 1) {
     const target = index + direction;
     if (target < 0 || target >= data.components.length) return;
     const reordered = [...data.components];
     const [item] = reordered.splice(index, 1);
     reordered.splice(target, 0, item);
+    const updatedList = reordered.map((c, idx) => ({ ...c, sortOrder: idx }));
 
-    await fetch(`/api/admin/pages/${data.page.id}/components`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        items: reordered.map((c, idx) => ({ id: c.id, sortOrder: idx })),
-      }),
-    });
-    await onRefresh();
+    void onOptimistic(
+      (prev) => ({ ...prev, components: updatedList }),
+      () =>
+        fetch(`/api/admin/pages/${data.page.id}/components`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            items: updatedList.map((c) => ({ id: c.id, sortOrder: c.sortOrder })),
+          }),
+        }),
+      { errorMessage: "Failed to reorder components" }
+    );
   }
 
   const previewSamplePct = (99.9841).toFixed(data.page.uptimeDecimalPlaces);

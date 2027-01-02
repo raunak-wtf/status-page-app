@@ -22,6 +22,7 @@ import {
 import { formatDateTime } from "@/lib/utils";
 
 import type { ConfirmDialogOptions } from "@/components/ui/ConfirmDialog";
+import type { OptimisticRunner } from "./PageAdminClient";
 
 export function OverviewTab({
   data,
@@ -29,12 +30,14 @@ export function OverviewTab({
   onOpenCreate,
   onConfirm,
   onNotify,
+  onOptimistic,
 }: {
   data: PageDetailPayload;
   onRefresh: () => Promise<void>;
   onOpenCreate: (type: IncidentType) => void;
   onConfirm: (opts: ConfirmDialogOptions) => void;
   onNotify: (msg: string, type?: "success" | "error") => void;
+  onOptimistic: OptimisticRunner;
 }) {
   const [updatingIncidentId, setUpdatingIncidentId] = useState<string | null>(
     null
@@ -53,21 +56,28 @@ export function OverviewTab({
   );
   const openReports = data.problemReports.filter((r) => r.status !== "resolved");
 
-  async function handleComponentStatusChange(
+  function handleComponentStatusChange(
     componentId: string,
     status: ComponentStatus
   ) {
-    setBusyId(componentId);
-    try {
-      await fetch(`/api/admin/pages/${data.page.id}/components/${componentId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status }),
-      });
-      await onRefresh();
-    } finally {
-      setBusyId(null);
-    }
+    void onOptimistic(
+      (prev) => ({
+        ...prev,
+        components: prev.components.map((c) =>
+          c.id === componentId ? { ...c, status } : c
+        ),
+      }),
+      () =>
+        fetch(`/api/admin/pages/${data.page.id}/components/${componentId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status }),
+        }),
+      {
+        successMessage: `Updated status to ${COMPONENT_STATUS_META[status].label}`,
+        errorMessage: "Failed to update component status",
+      }
+    );
   }
 
   function startUpdate(inc: EnrichedIncident) {
@@ -110,36 +120,47 @@ export function OverviewTab({
       description: `Permanently delete "${title}" and all of its timeline updates? This action cannot be undone.`,
       confirmLabel: "Delete incident",
       variant: "danger",
-      onConfirm: async () => {
-        setBusyId(incidentId);
-        try {
-          const res = await fetch(
-            `/api/admin/pages/${data.page.id}/incidents/${incidentId}`,
-            { method: "DELETE" }
-          );
-          if (!res.ok) {
-            onNotify("Failed to delete incident", "error");
-            return;
+      onConfirm: () => {
+        void onOptimistic(
+          (prev) => ({
+            ...prev,
+            incidents: prev.incidents.filter((i) => i.id !== incidentId),
+          }),
+          () =>
+            fetch(`/api/admin/pages/${data.page.id}/incidents/${incidentId}`, {
+              method: "DELETE",
+            }),
+          {
+            successMessage: "Incident deleted",
+            errorMessage: "Failed to delete incident",
           }
-          await onRefresh();
-          onNotify("Incident deleted");
-        } finally {
-          setBusyId(null);
-        }
+        );
       },
     });
   }
 
-  async function updateReportStatus(
+  function updateReportStatus(
     id: string,
     status: "open" | "acknowledged" | "resolved"
   ) {
-    await fetch(`/api/admin/pages/${data.page.id}/reports`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id, status }),
-    });
-    await onRefresh();
+    void onOptimistic(
+      (prev) => ({
+        ...prev,
+        problemReports: prev.problemReports.map((r) =>
+          r.id === id ? { ...r, status } : r
+        ),
+      }),
+      () =>
+        fetch(`/api/admin/pages/${data.page.id}/reports`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id, status }),
+        }),
+      {
+        successMessage: `Report marked as ${status}`,
+        errorMessage: "Failed to update report",
+      }
+    );
   }
 
   return (

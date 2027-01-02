@@ -11,7 +11,7 @@
   </p>
 
   <p>
-    <a href="https://nextjs.org"><img src="https://img.shields.io/badge/Next.js_15-000000?style=for-the-badge&logo=nextdotjs&logoColor=white" alt="Next.js 15" /></a>
+    <a href="https://nextjs.org"><img src="https://img.shields.io/badge/Next.js_16-000000?style=for-the-badge&logo=nextdotjs&logoColor=white" alt="Next.js 16" /></a>
     <a href="https://workers.cloudflare.com"><img src="https://img.shields.io/badge/Cloudflare_Workers-F38020?style=for-the-badge&logo=cloudflareworkers&logoColor=white" alt="Cloudflare Workers" /></a>
     <a href="https://developers.cloudflare.com/r2/"><img src="https://img.shields.io/badge/Cloudflare_R2-F38020?style=for-the-badge&logo=cloudflare&logoColor=white" alt="Cloudflare R2" /></a>
     <a href="https://neon.tech"><img src="https://img.shields.io/badge/Neon_Postgres-00E599?style=for-the-badge&logo=postgresql&logoColor=000000" alt="Neon Postgres" /></a>
@@ -28,7 +28,7 @@
 
 | Technology | Role in Architecture |
 | :--- | :--- |
-| ![Next.js](https://img.shields.io/badge/-Next.js_15-000000?style=flat-square&logo=nextdotjs&logoColor=white) | App Router, Server Components, API routes & Edge Middleware |
+| ![Next.js](https://img.shields.io/badge/-Next.js_16-000000?style=flat-square&logo=nextdotjs&logoColor=white) | App Router, Server Components, API routes & Edge Proxy |
 | ![Cloudflare](https://img.shields.io/badge/-Cloudflare_Workers_&_Pages-F38020?style=flat-square&logo=cloudflare&logoColor=white) | Global edge deployment via `@opennextjs/cloudflare` & GitHub Builds |
 | ![Cloudflare R2](https://img.shields.io/badge/-Cloudflare_R2_/_S3-F38020?style=flat-square&logo=cloudflare&logoColor=white) | Private object storage for logos & favicons, proxied securely via `/api/assets/*` |
 | ![Neon](https://img.shields.io/badge/-Neon_Serverless_Postgres-00E599?style=flat-square&logo=postgresql&logoColor=000000) | Serverless PostgreSQL database with Drizzle ORM (`@neondatabase/serverless`) |

@@ -22,6 +22,9 @@ export async function GET(
       "Content-Type": contentType,
       "Cache-Control": "public, max-age=31536000, immutable",
       "X-Content-Type-Options": "nosniff",
+      // Imported SVGs come from third parties: never let one run script on our origin.
+      "Content-Security-Policy":
+        "default-src 'none'; style-src 'unsafe-inline'; sandbox",
     },
   });
 }

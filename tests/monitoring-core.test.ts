@@ -110,6 +110,26 @@ test("scrubs queries with quoted lists, token arrays and objects", () => {
   assert.equal(scrubText("fetch('/s?a=1').then failed", 500), "fetch('/s').then failed");
 });
 
+test("scrubs Telegram bot tokens and suffixed secret keys", () => {
+  const token = `123456789:${"FakeToken_".repeat(4)}`;
+  assert.equal(
+    sanitizeUrl(`https://api.telegram.org/bot${token}/sendMessage`),
+    "https://api.telegram.org/bot[redacted]/sendMessage"
+  );
+  assert.equal(scrubText(`bad token ${token} given`, 500), "bad token [redacted] given");
+  for (const input of [
+    "AWS_SECRET_ACCESS_KEY=FAKE/SECRET",
+    "SECRET_KEY_BASE: FAKESECRET",
+    '{"secretAccessKey":"FAKESECRET"}',
+    "client_secret_value=FAKESECRET",
+  ]) {
+    assert.match(scrubText(input, 500), /\[redacted\]/, input);
+    assert.ok(!/FAKE\/?SECRET/.test(scrubText(input, 500)), input);
+  }
+  const prose = "SecretsManagerException: secret not found";
+  assert.equal(scrubText(prose, 500), prose);
+});
+
 test("keeps the character in parser errors", () => {
   for (const safe of [
     "Unexpected token: < in JSON at position 0",
@@ -138,6 +158,8 @@ test("redacts random path tokens and tokens after sensitive routes", () => {
   }
   for (const safe of [
     "/token/refresh",
+    "/api/token/refresh_v2",
+    "/verify/emailAddress",
     "/verify/email-address",
     "/reset/password-instructions",
     "/api/getUserAccountSettingsById",

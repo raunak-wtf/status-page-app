@@ -361,7 +361,7 @@ test("Node requests the app cancels are not reported", async () => {
   const { code, out, events, total } = await nodeRun(`
     (async () => {
       const a = http.get(base + "/slow"); a.destroy(); await done(a);
-      const b = http.get(base + "/slow"); setTimeout(() => b.destroy(new Error("enough")), 50); await done(b);
+      const b = http.get(base + "/slow"); setTimeout(() => b.destroy(Object.assign(new Error("stop"), { name: "CanceledError" })), 50); await done(b);
       const c = http.get(base + "/slow"); setTimeout(() => c.abort(), 50); await done(c);
       const stop = new AbortController();
       const d = http.get(base + "/slow", { signal: stop.signal }); setTimeout(() => stop.abort(), 50); await done(d);
@@ -372,6 +372,20 @@ test("Node requests the app cancels are not reported", async () => {
   assert.equal(code, 0, out);
   assert.deepEqual(events, []);
   assert.equal(total, 0);
+});
+
+test("a Node request destroyed by the app's own timer is reported", async () => {
+  const { code, out, events, total } = await nodeRun(`
+    (async () => {
+      const req = http.get(base + "/slow");
+      setTimeout(() => req.destroy(new Error("timed out")), 50);
+      await done(req);
+      await monitor.flush();
+    })();
+  `);
+  assert.equal(code, 0, out);
+  assert.equal(total, 1);
+  assert.deepEqual(events.map((e) => e.count), [1]);
 });
 
 test("watching Node requests leaves the host's behavior unchanged", async () => {

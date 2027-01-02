@@ -81,13 +81,16 @@ async function recordStats(
  * Over the group cap, shares the room fairly between senders (`source`), so a
  * flood from one address mostly displaces its own groups.
  *
- * 1. Protected, up to `protectedGroups`: ignored groups, then the oldest repeated
- *    groups, taken from each source in turn, at most `protectedPerSource` each.
- *    `count` comes from the client, so repetition alone earns no more than that.
+ * 1. Protected, up to `protectedGroups`: ignored groups, then repeated groups
+ *    first received over a day ago (oldest first, whoever sent them), so a new
+ *    flood cannot displace them. Then newer repeated groups, taken from each
+ *    source in turn, at most `protectedPerSource` each: `count` comes from the
+ *    client, so repetition alone earns no more than that.
  * 2. Everything else: every source's Nth group (protected ones count first, then
  *    the most recently seen) is kept before any source's N+1th.
  *
- * Someone sending from many addresses can still displace issues.
+ * Someone sending from many addresses can still displace newer and one-off issues.
+ * `firstSeenAt` is set by the server, so a sender cannot backdate its way in.
  * Occurrences of evicted groups go with them (cascade).
  */
 export async function evictGroups(projectId: string): Promise<void> {
@@ -98,14 +101,16 @@ export async function evictGroups(projectId: string): Promise<void> {
           partition by source order by protected desc, last_seen_at desc, id
         ) as source_rank
         from (
-          select *, established and (ignored or age_rank <= ${LIMITS.protectedPerSource})
+          select *, established and (ignored or old or age_rank <= ${LIMITS.protectedPerSource})
             and row_number() over (
-              partition by established order by ignored desc, age_rank, first_seen_at, id
+              partition by established
+              order by ignored desc, old desc, case when old then 0 else age_rank end, first_seen_at, id
             ) <= ${LIMITS.protectedGroups} as protected
           from (
             select id, source, first_seen_at, last_seen_at,
               status = 'ignored' as ignored,
               (status = 'ignored' or count > 1) as established,
+              (status = 'ignored' or count > 1) and first_seen_at < now() - interval '24 hours' as old,
               row_number() over (
                 partition by source, (status = 'ignored' or count > 1)
                 order by (status = 'ignored') desc, first_seen_at, id
@@ -134,41 +139,35 @@ export async function ingestEvents(
     events.map(async (event) => ({ event, key: await fingerprint(event) }))
   );
   // One row per fingerprint: an upsert cannot touch the same row twice.
-  const batch = new Map<string, NormalizedEvent & { first: Date }>();
+  const batch = new Map<string, NormalizedEvent>();
   for (const { event, key } of keyed) {
     const seen = batch.get(key);
     if (!seen) {
-      batch.set(key, { ...event, first: event.occurredAt });
+      batch.set(key, event);
       continue;
     }
     const latest = event.occurredAt >= seen.occurredAt ? event : seen;
-    batch.set(key, {
-      ...latest,
-      count: seen.count + event.count,
-      first: event.occurredAt < seen.first ? event.occurredAt : seen.first,
-    });
+    batch.set(key, { ...latest, count: seen.count + event.count });
   }
 
   const groups = await db
     .insert(errorGroups)
     .values(
-      Array.from(batch, ([key, { first, occurredAt, ...event }]) => ({
+      // First and last seen default to the server's receipt time, which eviction relies on.
+      Array.from(batch, ([key, { occurredAt: _occurredAt, ...event }]) => ({
         ...event,
         id: generateId("egr"),
         statusPageId: project.statusPageId,
         projectId: project.id,
         fingerprint: key,
         source, // not updated on conflict: a group stays with its first sender
-        firstSeenAt: first,
-        lastSeenAt: occurredAt,
       }))
     )
     .onConflictDoUpdate({
       target: [errorGroups.projectId, errorGroups.fingerprint],
       set: {
         count: sql`least(${errorGroups.count}::bigint + excluded.count, 2147483647)`,
-        firstSeenAt: sql`least(${errorGroups.firstSeenAt}, excluded.first_seen_at)`,
-        lastSeenAt: sql`greatest(${errorGroups.lastSeenAt}, excluded.last_seen_at)`,
+        lastSeenAt: sql`now()`,
         level: sql`excluded.level`,
         message: sql`excluded.message`,
         stack: sql`excluded.stack`,

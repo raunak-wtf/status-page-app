@@ -123,7 +123,9 @@ export async function readBodyCapped(
 // query while another &name= still follows it.
 const QUOTE_END = String.raw`'(?![^\s"'<>),;\]}])(?![^\s"<>]{0,2000}&[\w.%[\]-]{0,100}=)`;
 const QUERY_TAIL = String.raw`(?:[^\s"'<>]|(?!${QUOTE_END})')*?(?=(?::\d{1,10}){1,2}(?:[)\s"']|$)|[\s"<>]|${QUOTE_END}|$)`;
-const PASSWORD_KEYS = "password|passwd|pwd|passphrase|secret";
+// "secret" may carry a suffix, as in AWS_SECRET_ACCESS_KEY or SECRET_KEY_BASE.
+const PASSWORD_KEYS =
+  "password|passwd|pwd|passphrase|secret(?:[_-]?(?:access[_-]?)?key(?:[_-]?base)?|[_-]?value)?";
 const TOKEN_KEYS = "token|api[_-]?key|apikey|session(?:[_-]?id)?";
 // The key name, an optional closing quote (possibly escaped, as in stringified JSON) and the separator.
 const SEPARATOR = String.raw`\\{0,7}["']?\s{0,5}[:=]\s{0,5}`;
@@ -182,6 +184,8 @@ const REDACTIONS: [RegExp, string][] = [
     ),
     "$1[redacted]",
   ],
+  // Telegram bot tokens, alone or in a /bot<token>/ path.
+  [/\b(bot)?\d{6,15}:[A-Za-z0-9_-]{30,100}/g, "$1[redacted]"],
   [/\b(?:sk|pk|rk|re|spm)_[A-Za-z0-9_-]{16,}/g, "[redacted]"],
   [/\b(?:gh[pousr]_|xox[abposr]-|AKIA)[A-Za-z0-9-]{12,}/g, "[redacted]"],
   [/[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}/g, "[email]"],
@@ -193,7 +197,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // A segment of 8 or more characters after these is a token, unless it is lowercase words.
 const SENSITIVE_SEGMENT =
   /(?<=\/(?:reset|password|reset[-_]password|password[-_]reset|verify|verify[-_]email|invite|invitation|token|magic|magic[-_]link|confirm|unsubscribe|activate)\/)[A-Za-z0-9_~=%+-]{8,500}(?=[/\s?#:;)\]}<>"',]|\.(?![A-Za-z0-9])|$)/gi;
-const SLUG = /^[a-z]+(?:[-_][a-z]+)*$/;
+// Route names after those: lowercase words, with an optional version such as refresh_v2.
+const SLUG = /^[a-z]+(?:[-_][a-z]+)*(?:[-_]v\d{1,2})?$/;
+const CAMEL_CASE = /^[a-z]+(?:[A-Z][a-z]+)+$/;
 
 /**
  * True for camelCase or Capitalised names: at least half of the characters are in years or in
@@ -237,7 +243,9 @@ export function scrubText(value: string | undefined, max: number): string {
   for (const [pattern, replacement] of REDACTIONS) {
     text = text.replace(pattern, replacement);
   }
-  text = text.replace(SENSITIVE_SEGMENT, (segment) => (SLUG.test(segment) ? segment : "[redacted]"));
+  text = text.replace(SENSITIVE_SEGMENT, (segment) =>
+    SLUG.test(segment) || (CAMEL_CASE.test(segment) && isWords(segment)) ? segment : "[redacted]"
+  );
   text = text.replace(PATH_SEGMENT, (match, segment: string) =>
     isOpaque(segment) ? "/[redacted]" : match
   );

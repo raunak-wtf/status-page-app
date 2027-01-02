@@ -404,9 +404,11 @@
       observe(name, value);
       return emit.apply(this, arguments);
     };
-    // abort() and an AbortSignal both end up here.
-    req.destroy = function () {
-      cancelled = true;
+    // abort() and destroy() without an error are cancellations. With an error, such as
+    // from the app's own timeout timer, it is a failure unless the error says cancelled.
+    // An AbortSignal arrives as an AbortError, which the error handler above skips.
+    req.destroy = function (error) {
+      if (!error || error.name === "CanceledError" || error.code === "ERR_CANCELED") cancelled = true;
       return destroy.apply(this, arguments);
     };
   }
